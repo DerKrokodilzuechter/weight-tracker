@@ -9,8 +9,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
-  :root{--bg:#f4f6f9;--card:#fff;--text:#1d2433;--muted:#6b7385;--accent:#2f6fed;--good:#1a9d63;--bad:#d9534f;--line:#e3e7ee}
-  @media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b202b;--text:#e8ebf2;--muted:#8d95a8;--accent:#5b8dff;--good:#3ccf8e;--bad:#ff7b76;--line:#2a3140}}
+  :root{--bg:#f4f6f9;--card:#fff;--text:#1d2433;--muted:#6b7385;--accent:#2f6fed;--good:#1a9d63;--bad:#d9534f;--line:#e3e7ee;--fat:#b88a00}
+  @media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b202b;--text:#e8ebf2;--muted:#8d95a8;--accent:#5b8dff;--good:#3ccf8e;--bad:#ff7b76;--line:#2a3140;--fat:#ffd60a}}
   *{box-sizing:border-box}
   body{margin:0;font:15px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text)}
   .wrap{max-width:980px;margin:0 auto;padding:20px}
@@ -31,7 +31,9 @@
   button.ghost{background:transparent}
   button.del{padding:2px 8px;color:var(--bad);background:transparent;border:none;font-size:16px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
-  #chart{width:100%;height:280px;display:block}
+  #chart{width:100%;height:280px;display:block;cursor:pointer}
+  .daygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+  .daygrid span{display:block;font-size:12px;color:var(--muted)}
   table{width:100%;border-collapse:collapse}
   th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
   th{color:var(--muted);font-size:12px;font-weight:500;text-transform:uppercase}
@@ -140,7 +142,9 @@
       <span><i style="border-color:#f0a030;border-top-style:dotted"></i>Moving average (last 7 entries)</span>
       <span><i style="border-color:#e5252a"></i>Weekly average (Mon–Sun)</span>
       <span><i style="border-color:#1a9d63;border-top-style:dashed"></i>Goal</span>
+      <span><i style="border-color:var(--fat)"></i>■ Body fat % (right scale)</span>
     </div>
+    <div id="chartDetail" role="status" style="margin-top:10px"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -268,6 +272,12 @@ function monthWeeks(date){
   return weeks;
 }
 // How the screen was left: only accept values the app can actually show.
+// Average of the entry at i and up to six before it.
+function averageAt(ordered,i){
+  const s=ordered.slice(Math.max(0,i-6),i+1);
+  return s.reduce((a,b)=>a+b.kg,0)/s.length;
+}
+const nearest=(points,x)=>points.reduce((best,p)=>!best||Math.abs(p.x-x)<Math.abs(best.x-x)?p:best,null);
 function restoreView(raw){
   let v={};
   try{v=JSON.parse(raw)||{}}catch(e){/* damaged settings: use the defaults */}
@@ -430,20 +440,24 @@ function addWeekChart(box,weeks){
     mk(c,'title',{}).textContent='Week '+showDate(w.start)+' to '+showDate(w.end)+': average '+fmt(w.kg)+' '+state.unit});
 }
 
+let chartPicked=null,chartPoints=[],chartWidth=0;
 function renderChart(){
   const svg=$('chart');svg.innerHTML='';
+  chartPoints=[];$('chartDetail').replaceChildren();
   const every=sorted(),bounds=rangeBounds(range,today());
   const e=bounds?every.filter(x=>x.date>=bounds.from&&x.date<=bounds.to):every;
   // Match the drawing to the element's real width so text and dots are never stretched.
-  const NS='http://www.w3.org/2000/svg',W=Math.max(svg.clientWidth,280),H=280,pl=46,pr=14,pt=14,pb=28;
+  const NS='http://www.w3.org/2000/svg',W=Math.max(svg.clientWidth,280),H=280,pl=46,pt=14,pb=28;
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
   const mk=(t,a,txt)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(txt!=null)n.textContent=txt;svg.appendChild(n);return n};
   if(!e.length){mk('text',{x:W/2,y:H/2,'text-anchor':'middle',fill:'#8d95a8','font-size':14},'No data in this period');return}
   // A chosen period always spans its full length; "All" spans the entries.
   const {from,to}=bounds||{from:e[0].date,to:e[e.length-1].date};
+  const fats=(window.fatSeries?.()||[]).filter(f=>f.date>=from&&f.date<=to);
+  const pr=fats.length?50:14;
   const weeks=weeklyAverages(state.entries).filter(w=>w.end>=from&&w.start<=to);
   // Averaged over the full history, so a short period still includes the entries before it.
-  const ma=e.map(x=>{const i=every.indexOf(x),s=every.slice(Math.max(0,i-6),i+1);return [x.date,s.reduce((a,b)=>a+toUnit(b.kg),0)/s.length]});
+  const ma=e.map(x=>[x.date,toUnit(averageAt(every,every.indexOf(x)))]);
   const vals=[...e,...weeks].map(x=>toUnit(x.kg));if(state.goal!=null)vals.push(toUnit(state.goal));
   if(every.length>=4)vals.push(...ma.map(m=>m[1]));
   let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo||1)*.15;lo-=pad;hi+=pad;
@@ -465,9 +479,33 @@ function renderChart(){
   const pts=e.map(x=>X(x.date)+','+Y(toUnit(x.kg))).join(' ');
   mk('polyline',{points:pts,fill:'none',stroke:'#5b8dff','stroke-width':2.5,'stroke-linejoin':'round'});
   if(every.length>=4)mk('polyline',{points:ma.map(m=>X(m[0])+','+Y(m[1])).join(' '),fill:'none',stroke:'#f0a030','stroke-width':2,'stroke-dasharray':'2 4'});
+  // Body fat has its own percent scale on the right.
+  if(fats.length){
+    let low=Math.min(...fats.map(f=>f.fat)),high=Math.max(...fats.map(f=>f.fat));const room=(high-low||1)*.15;low-=room;high+=room;
+    const F=v=>pt+(high-v)/(high-low)*(H-pt-pb);
+    for(let i=0;i<=4;i++){const v=low+(high-low)*i/4;
+      mk('text',{x:W-pr+6,y:F(v)+4,style:'fill:var(--fat)','font-size':11},v.toFixed(2)+'%')}
+    mk('polyline',{points:fats.map(f=>X(f.date)+','+F(f.fat)).join(' '),fill:'none',style:'stroke:var(--fat)','stroke-width':2,'stroke-linejoin':'round'});
+    fats.forEach(f=>mk('rect',{x:X(f.date)-3,y:F(f.fat)-3,width:6,height:6,style:'fill:var(--fat)'}));
+  }
   e.forEach(x=>{const c=mk('circle',{cx:X(x.date),cy:Y(toUnit(x.kg)),r:3.5,fill:'#5b8dff'});
     const t=document.createElementNS(NS,'title');t.textContent=showDate(x.date)+': '+fmt(x.kg)+' '+state.unit+(x.note?' — '+x.note:'');c.appendChild(t)});
+  chartWidth=W;
+  chartPoints=[...new Set([...e,...fats].map(x=>x.date))].map(date=>({date,x:X(date)}));
+  const picked=chartPoints.find(p=>p.date===chartPicked);
+  if(!picked){$('chartDetail').textContent='Tap a dot to see that day.';return}
+  mk('line',{x1:picked.x,x2:picked.x,y1:pt,y2:H-pb,style:'stroke:var(--text)','stroke-width':1,'stroke-dasharray':'3 3'});
+  const own=e.find(x=>x.date===chartPicked);
+  if(own)mk('circle',{cx:picked.x,cy:Y(toUnit(own.kg)),r:7,fill:'none',style:'stroke:var(--text)','stroke-width':2});
+  window.chartDetail?.($('chartDetail'),chartPicked);
 }
+// A tap anywhere picks the closest day, so small dots are easy to hit with a finger.
+$('chart').onclick=event=>{
+  const box=$('chart').getBoundingClientRect();
+  const hit=nearest(chartPoints,(event.clientX-box.left)*chartWidth/box.width);
+  if(!hit)return;
+  chartPicked=hit.date===chartPicked?null:hit.date;renderChart();
+};
 
 function renderWeeks(){
   const all=weeklyAverages(state.entries).reverse(),box=$('weeks'),more=$('allWeeks');

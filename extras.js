@@ -230,6 +230,33 @@ $('weight').addEventListener('input',()=>{weightTouched=true});
 $('wMinus').onclick=()=>nudge(-WEIGHT_STEP);
 $('wPlus').onclick=()=>nudge(WEIGHT_STEP);
 
+/* ---- body fat line and the tapped day in the trend chart ---- */
+// A function declaration, so the chart in index.html finds it on window.
+function fatSeries(){return extra.measurements.filter(m=>m.fat!=null).map(m=>({date:m.date,fat:m.fat}))}
+function dayFacts(date){
+  const ordered=sorted(),i=ordered.findIndex(x=>x.date===date),entry=ordered[i],facts=[],u=' '+state.unit;
+  if(entry){
+    facts.push(['Weight',fmt(entry.kg)+u]);
+    if(i>0)facts.push(['Since the weigh-in before',signed(diff(entry.kg,ordered[i-1].kg))+u]);
+    facts.push(['Moving average',toUnit(averageAt(ordered,i)).toFixed(2)+u]);
+    const week=weeklyAverages(ordered).find(w=>w.start===mondayOf(date));
+    if(week)facts.push(['Weekly average',toUnit(week.kg).toFixed(2)+u]);
+    if(entry.time)facts.push(['Time',entry.time]);
+    if(entry.note)facts.push(['Note',entry.note]);
+  }
+  const body=extra.measurements.find(m=>m.date===date);
+  if(body)MEASURES.forEach(([key,label])=>{if(body[key]!=null)facts.push([label,body[key].toFixed(2)])});
+  const scale=extra.scale.find(d=>d.date===date);
+  if(scale)facts.push(...scaleRows(scale).map(([label,value])=>[label,value]));
+  if(scale?.values.type)facts.push(['Body type',scale.values.type]);
+  return facts;
+}
+function chartDetail(box,date){
+  const grid=element('div',null,'daygrid');
+  grid.append(...dayFacts(date).map(([label,value])=>{const cell=element('div');cell.append(element('span',label),element('strong',value));return cell}));
+  box.replaceChildren(element('strong',showDate(date)),grid);
+}
+
 /* ---- body fat with the weigh-in ---- */
 const fatOn=date=>extra.measurements.find(m=>m.date===date)?.fat??null;
 function showFatHint(){const last=latestFat(extra.measurements);$('fat').placeholder=last?last.fat.toFixed(2):''}
