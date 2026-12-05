@@ -60,6 +60,14 @@
   .calmonth .day.other{opacity:.4}
   #calDetail{margin-top:10px;min-height:22px}
   @media(prefers-reduced-motion:reduce){.calweek{transition:none}}
+  [hidden]{display:none!important}
+  #backupBar{margin-bottom:14px;border-color:var(--accent)}
+  .field{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+  .stepper{display:flex;gap:6px}
+  .stepper button{min-width:44px;font-size:20px}
+  .calactions{display:flex;gap:10px;margin-top:8px}
+  .calactions .del{font-size:15px;border:1px solid var(--line);padding:8px 12px}
+  .scroll{overflow-x:auto}
   /* finger-sized controls on touch screens */
   @media(pointer:coarse){
     input,select,button{min-height:48px;font-size:16px}
@@ -75,7 +83,14 @@
       <select id="unit" title="Units"><option value="kg">kg</option><option value="lb">lb</option></select>
       <label style="flex-direction:row;align-items:center;gap:6px">Goal
         <input id="goal" type="number" step="0.01" style="width:80px" placeholder="—"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px">Fat goal %
+        <input id="fatGoal" type="number" step="0.01" min="1" max="80" style="width:80px" placeholder="—"></label>
     </div>
+  </div>
+
+  <div class="card row" id="backupBar" hidden>
+    <div><strong>Time for a backup</strong><div id="backupText" style="color:var(--muted);font-size:13px"></div></div>
+    <div class="row" style="gap:8px"><button class="ghost" id="backupLater">Later</button><button class="primary" id="backupNow">Back up now</button></div>
   </div>
 
   <section class="card" id="calendar" aria-label="Calendar" style="margin-bottom:14px">
@@ -94,7 +109,14 @@
   <div class="card" style="margin-top:14px">
     <form id="form">
       <label>Date<input id="date" type="date" required></label>
-      <label>Weight<input id="weight" type="number" step="0.01" min="1" max="1000" required style="width:110px"></label>
+      <div class="field"><label for="weight">Weight</label>
+        <div class="stepper">
+          <button type="button" id="wMinus" aria-label="Weight down 0.05">−</button>
+          <input id="weight" type="number" step="0.01" min="1" max="1000" required style="width:110px">
+          <button type="button" id="wPlus" aria-label="Weight up 0.05">+</button>
+        </div>
+      </div>
+      <label>Body fat % (optional)<input id="fat" type="number" step="0.01" min="1" max="80" style="width:120px"></label>
       <label style="flex:1;min-width:140px">Note (optional)<input id="note" type="text" maxlength="120"></label>
       <button class="primary" type="submit">Save entry</button>
     </form>
@@ -130,6 +152,39 @@
   </div>
 
   <div class="card" style="margin-top:14px">
+    <h2>Monthly summary</h2>
+    <div class="scroll" id="months"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Scale data</h2>
+      <button class="ghost" id="impScale" style="margin-left:auto">Upload Excel from scale</button>
+      <input type="file" id="scaleFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    </div>
+    <p id="scaleMsg" role="status"></p>
+    <div class="scroll" id="scaleData"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Body</h2>
+      <label style="flex-direction:row;align-items:center;gap:6px">Height (cm)
+        <input id="height" type="number" step="0.1" min="100" max="250" style="width:90px" placeholder="—"></label>
+    </div>
+    <form id="bodyForm" novalidate>
+      <label>Date<input id="mDate" type="date" required></label>
+      <label>Waist (cm)<input id="m_waist" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
+      <label>Chest (cm)<input id="m_chest" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
+      <label>Hips (cm)<input id="m_hips" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
+      <label>Body fat (%)<input id="m_fat" type="number" step="0.01" min="1" max="80" style="width:110px"></label>
+      <button class="primary" type="submit">Save measurements</button>
+    </form>
+    <div id="bodyMsg" style="color:var(--muted);font-size:13px;min-height:18px;margin:6px 0"></div>
+    <div class="scroll" id="measures"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
     <div class="row" style="margin-bottom:8px">
       <h2 style="margin:0">History</h2>
       <div class="row" style="gap:6px">
@@ -142,7 +197,12 @@
     </div>
     <div id="hist"></div>
   </div>
-  <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. Use Export CSV to back it up.</p>
+  <div class="card row" style="margin-top:14px">
+    <div><h2 style="margin:0">Backup</h2><div id="backupInfo" style="color:var(--muted);font-size:13px"></div></div>
+    <div class="row" style="gap:8px"><button class="ghost" id="restore">Restore backup</button><button class="primary" id="fullBackup">Full backup</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+  </div>
+  <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. Full backup saves everything to one file.</p>
 </div>
 
 <script>
@@ -241,6 +301,7 @@ function render(){
   $('unit').value=state.unit;
   $('goal').value=state.goal==null?'':toUnit(state.goal).toFixed(2);
   renderCalendar();renderStats();renderChart();renderWeeks();renderHist();
+  window.renderExtras?.(); // extras.js
 }
 
 const DUMBBELL='<svg viewBox="0 0 26 18" aria-hidden="true" fill="currentColor"><rect x="1" y="5" width="3" height="8" rx="1"/><rect x="5" y="2" width="4" height="14" rx="1"/><rect x="9" y="7.5" width="8" height="3"/><rect x="17" y="2" width="4" height="14" rx="1"/><rect x="22" y="5" width="3" height="8" rx="1"/></svg>';
@@ -256,7 +317,7 @@ function renderCalendar(){
     for(const date of week){
       const has=logged.has(date),b=document.createElement('button');
       b.type='button';b.dataset.date=date;
-      b.className=['day',has&&'has',date===now&&'today',date===calPicked&&has&&'picked',date.slice(0,7)!==month&&'other'].filter(Boolean).join(' ');
+      b.className=['day',has&&'has',date===now&&'today',date===calPicked&&'picked',date.slice(0,7)!==month&&'other'].filter(Boolean).join(' ');
       b.innerHTML='<span>'+Number(date.slice(8))+'</span>'+(has?DUMBBELL:'');
       b.setAttribute('aria-label',showDate(date)+(has?', weight entered':''));
       row.appendChild(b);
@@ -297,7 +358,9 @@ function showCalendarView(){
 
 function renderCalendarDetail(){
   const x=state.entries.find(y=>y.date===calPicked);
-  $('calDetail').textContent=x?showDate(x.date)+': '+fmt(x.kg)+' '+state.unit+(x.time?' at '+x.time:'')+(x.note?' — '+x.note:''):'Tap a dumbbell to see the weight.';
+  $('calDetail').textContent=x?showDate(x.date)+': '+fmt(x.kg)+' '+state.unit+(x.time?' at '+x.time:'')+(x.note?' — '+x.note:'')
+    :calPicked?showDate(calPicked)+': no weight entered.':'Tap a dumbbell to see the weight.';
+  window.calendarActions?.($('calDetail'),calPicked,x);
 }
 
 function toggleCalendar(){calOpen=!calOpen;showCalendarView()}
@@ -307,7 +370,7 @@ $('calPrev').onclick=()=>moveCalendar(-1);
 $('calNext').onclick=()=>moveCalendar(1);
 $('calBody').onclick=e=>{
   const day=e.target.closest('.day');
-  if(day&&day.classList.contains('has')){
+  if(day&&(calOpen||day.classList.contains('has'))){
     calPicked=day.dataset.date;
     if(calPicked.slice(0,7)===calAnchor.slice(0,7))calAnchor=calPicked;
     $('calBody').querySelectorAll('.day').forEach(d=>d.classList.toggle('picked',d===day));
@@ -346,6 +409,7 @@ function renderStats(){
   add('Lowest / highest',fmt(Math.min(...kgs))+' / '+fmt(Math.max(...kgs)),u);
   if(state.goal!=null){const g=goalStatus(cur.kg,state.goal,goalFrom());
     add('To goal',Math.abs(diff(cur.kg,state.goal)).toFixed(2)+' '+u,g.text,g.reached?'good':'')}
+  window.addExtraCards?.(add,e);
 }
 
 // Small chart of the weekly averages, the same size as the other stat cards.
@@ -494,11 +558,17 @@ $('fileH').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   say('Reading Apple Health export… 0%');
   const best={}; // date -> {t,kg}
+  const fats={}; // date -> {sd,value}
   const attr=(tag,n)=>{const m=tag.match(new RegExp('\\b'+n+'="([^"]*)"'));return m?m[1]:null};
   const rd=f.stream().getReader(),dec=new TextDecoder();let buf='',read=0,found=0,lastUi=0;
   const scan=(final)=>{
     const re=/<Record\b[^>]*>/g;let m,end=0;
     while((m=re.exec(buf))){end=re.lastIndex;const t=m[0];
+      if(t.indexOf('HKQuantityTypeIdentifierBodyFatPercentage"')>=0){
+        const sd=attr(t,'startDate'),value=attr(t,'value'),d=sd?.slice(0,10);
+        if(d&&(!fats[d]||sd>fats[d].sd))fats[d]={sd,value};
+        continue;
+      }
       if(t.indexOf('HKQuantityTypeIdentifierBodyMass"')<0||t.indexOf('BodyMassIndex')>=0)continue;
       const v=parseFloat(attr(t,'value')),u=(attr(t,'unit')||'kg').toLowerCase(),sd=attr(t,'startDate');
       if(!(v>0)||!sd)continue;
@@ -522,7 +592,8 @@ $('fileH').onchange=async e=>{
     state.entries.push({id:Date.now()+Math.random(),date:d,kg:best[d].kg,note:'Apple Health',time:best[d].time});added++;
   }
   save();render();
-  say(found?('Apple Health: added '+added+' days of weight, skipped '+skipped+' dates you already have ('+found+' readings found).'):'No body-weight readings found. Make sure you picked export.xml (not export_cda.xml).');
+  const fatDays=window.importFat?.(fats)||0;
+  say((fatDays?'Body fat added for '+fatDays+' days. ':'')+(found?('Apple Health: added '+added+' days of weight, skipped '+skipped+' dates you already have ('+found+' readings found).'):'No body-weight readings found. Make sure you picked export.xml (not export_cda.xml).'));
   e.target.value='';
 };
 load();loadView();$('date').value=today();render();tick();setInterval(tick,15000);
@@ -533,5 +604,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
+<script src="scale.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

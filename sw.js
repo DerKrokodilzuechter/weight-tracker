@@ -1,6 +1,6 @@
 // Offline support: use the newest files when online, the saved copy when not.
-const CACHE = 'weight-tracker-v2';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const CACHE = 'weight-tracker-v4';
+const FILES = ['./', 'index.html', 'extras.js', 'scale.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
