@@ -21,6 +21,10 @@
   .stat .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
   .stat .v{font-size:26px;font-weight:600;margin-top:2px}
   .stat .s{font-size:12px;color:var(--muted)}
+  /* stat cards can be held and dragged to another place */
+  #stats{position:relative}
+  .stat{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .stat.dragging{position:relative;z-index:5;cursor:grabbing;border-color:var(--accent);border-width:2px;box-shadow:0 12px 28px #0006;opacity:.95}
   .good{color:var(--good)}.bad{color:var(--bad)}
   form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
   label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
@@ -440,6 +444,7 @@ function renderStats(){
   if(state.goal!=null){const g=goalStatus(cur.kg,state.goal,goalFrom());
     add('To goal',Math.abs(diff(cur.kg,state.goal)).toFixed(2)+' '+u,g.text,g.reached?'good':'')}
   window.addExtraCards?.(add,e);
+  window.arrangeCards?.(); // extras.js: the order chosen by holding and dragging
 }
 
 // Small chart of the weekly averages, the same size as the other stat cards.

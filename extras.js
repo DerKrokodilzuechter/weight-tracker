@@ -102,6 +102,28 @@ function mergeBackup(state,extra,text){
     extra:{...extra,...fatGoal,height:extra.height??saved.height,measurements:mergeByDate(extra.measurements,saved.measurements),
       scale:mergeByDate(extra.scale,saved.scale)}};
 }
+// Order of the stat cards. A card whose title changes keeps one key.
+const cardKey=label=>({'Latest week average':'This week average','Estimated body fat at goal':'Estimated weight goal'})[label]||label;
+// Saved cards swap among their own places; cards not saved yet stay where they normally are.
+function orderCards(keys,saved){
+  const known=saved.filter(k=>keys.includes(k));let next=0;
+  return keys.map(k=>saved.includes(k)?known[next++]:k);
+}
+// Cards that are not shown right now stay behind the card they followed before.
+function keepHidden(visible,saved){
+  const result=[...visible];
+  saved.forEach((key,i)=>{if(!result.includes(key))result.splice(result.indexOf(saved[i-1])+1,0,key)});
+  return result;
+}
+function moveCard(list,from,to){
+  const rest=list.filter(k=>k!==from),at=list.indexOf(to);
+  return [...rest.slice(0,at),from,...rest.slice(at)];
+}
+function restoreOrder(raw){
+  let v=null;
+  try{v=JSON.parse(raw)}catch(e){/* damaged settings: use the normal order */}
+  return Array.isArray(v)?[...new Set(v.filter(k=>typeof k==='string'))]:[];
+}
 // </logic>
 
 const EXTRA_KEY='weighttracker.extra.v1';
@@ -344,6 +366,60 @@ $('bodyForm').onsubmit=event=>{
   $('bodyMsg').textContent='Saved measurements for '+showDate(date)+'.';
   render();
 };
+
+/* ---- press and hold a stat card to move it ---- */
+const ORDER_KEY='weighttracker.cards.v1',HOLD_MS=450,HOLD_SLACK=10;
+let cardOrder=restoreOrder((()=>{try{return localStorage.getItem(ORDER_KEY)}catch(e){return null}})()),drag=null;
+const cardKeys=()=>[...$('stats').children].map(c=>c.dataset.key);
+function placeCards(keys){
+  const cards=new Map([...$('stats').children].map(c=>[c.dataset.key,c]));
+  $('stats').append(...keys.map(k=>cards.get(k)));
+}
+// Called by the main script every time it has rebuilt the cards.
+function arrangeCards(){
+  for(const card of $('stats').children)card.dataset.key=cardKey(card.querySelector('.l').textContent);
+  placeCards(orderCards(cardKeys(),cardOrder));
+}
+function saveOrder(){
+  cardOrder=keepHidden(cardKeys(),cardOrder);
+  try{localStorage.setItem(ORDER_KEY,JSON.stringify(cardOrder))}catch(e){say('Could not remember the card order (storage unavailable).')}
+}
+// Keeps the held card under the finger, wherever its place in the grid is.
+function followFinger(x,y){
+  const area=$('stats').getBoundingClientRect(),card=drag.card;
+  card.style.transform='translate('+(x-drag.grabX-area.left-card.offsetLeft)+'px,'+(y-drag.grabY-area.top-card.offsetTop)+'px)';
+}
+function pickUp(){
+  const box=drag.card.getBoundingClientRect();
+  Object.assign(drag,{active:true,grabX:drag.x-box.left,grabY:drag.y-box.top});
+  drag.card.classList.add('dragging');navigator.vibrate?.(30);
+}
+function dropCard(){
+  if(!drag)return;
+  clearTimeout(drag.timer);
+  if(drag.active){drag.card.classList.remove('dragging');drag.card.style.transform='';saveOrder()}
+  drag=null;
+}
+$('stats').addEventListener('pointerdown',event=>{
+  const card=event.target.closest('.stat');
+  if(!card||drag||event.button>0)return;
+  drag={card,id:event.pointerId,x:event.clientX,y:event.clientY,active:false,timer:setTimeout(pickUp,HOLD_MS)};
+});
+window.addEventListener('pointermove',event=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  const {clientX:x,clientY:y}=event;
+  // Moving before the card is picked up means the finger is scrolling.
+  if(!drag.active){if(Math.hypot(x-drag.x,y-drag.y)>HOLD_SLACK)dropCard();return}
+  if(!drag.card.isConnected){dropCard();return}
+  const over=[...$('stats').children].find(c=>{const r=c.getBoundingClientRect();
+    return c!==drag.card&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
+  if(over)placeCards(moveCard(cardKeys(),drag.card.dataset.key,over.dataset.key));
+  followFinger(x,y);
+});
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>{if(drag?.id===event.pointerId)dropCard()});
+// While a card is held the page must not scroll, and no long-press menu may open.
+$('stats').addEventListener('touchmove',event=>{if(drag?.active)event.preventDefault()},{passive:false});
+$('stats').addEventListener('contextmenu',event=>event.preventDefault());
 
 function renderExtras(){renderBackup();prefillWeight();showFatHint();showFatGoal();renderMonths();renderScale();renderBody()}
 $('mDate').value=today();
