@@ -42,6 +42,24 @@
   .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
   .legend i{display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid}
   #msg{color:var(--muted);font-size:13px;min-height:18px;margin-top:6px}
+  .calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  #calTitle{flex:1;font-weight:600;text-align:left;background:transparent}
+  .calrow,.calnames{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .calnames{color:var(--muted);font-size:12px;text-align:center;text-transform:uppercase}
+  #calBody{cursor:pointer}
+  /* weeks outside the current view are folded away and slide open */
+  .calweek{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s ease,visibility .3s}
+  .calweek.show{grid-template-rows:1fr;visibility:visible}
+  .calweek>div{overflow:hidden;min-height:0}
+  .calrow{padding-top:4px}
+  #calendar .day{display:flex;flex-direction:column;align-items:center;gap:2px;height:56px;min-width:0;padding:5px 0;cursor:pointer}
+  .day svg{width:26px;height:18px;color:var(--accent)}
+  .day.today{border-color:var(--accent);border-width:2px}
+  .day.picked{background:var(--accent);border-color:var(--accent);color:#fff}
+  .day.picked svg{color:#fff}
+  .calmonth .day.other{opacity:.4}
+  #calDetail{margin-top:10px;min-height:22px}
+  @media(prefers-reduced-motion:reduce){.calweek{transition:none}}
   /* finger-sized controls on touch screens */
   @media(pointer:coarse){
     input,select,button{min-height:48px;font-size:16px}
@@ -59,6 +77,17 @@
         <input id="goal" type="number" step="0.1" style="width:80px" placeholder="—"></label>
     </div>
   </div>
+
+  <section class="card" id="calendar" aria-label="Calendar" style="margin-bottom:14px">
+    <div class="calhead">
+      <button class="ghost" id="calPrev" aria-label="Previous">‹</button>
+      <button class="ghost" id="calTitle" aria-expanded="false"></button>
+      <button class="ghost" id="calNext" aria-label="Next">›</button>
+    </div>
+    <div class="calnames"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div id="calBody"></div>
+    <div id="calDetail" aria-live="polite"></div>
+  </section>
 
   <div class="grid stats" id="stats"></div>
 
@@ -162,6 +191,14 @@ function goalStatus(cur,goal,from){
 }
 const trendClass=(change,gain)=>change===0?'':(change>0)===gain?'good':'bad';
 const showDate=date=>date.split('-').reverse().join('-');
+const shiftMonth=(date,n)=>{const d=new Date(date.slice(0,7)+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return isoDay(d)};
+// Every Monday-to-Sunday week that contains a day of the given date's month.
+function monthWeeks(date){
+  const last=addDays(shiftMonth(date,1),-1),weeks=[];
+  for(let start=mondayOf(shiftMonth(date,0));start<=last;start=addDays(start,7))
+    weeks.push([0,1,2,3,4,5,6].map(i=>addDays(start,i)));
+  return weeks;
+}
 // </logic>
 
 const goalFrom=()=>state.goalFrom??sorted()[0]?.kg??state.goal;
@@ -177,8 +214,61 @@ const sorted=()=>[...state.entries].sort((a,b)=>a.date<b.date?-1:1);
 function render(){
   $('unit').value=state.unit;
   $('goal').value=state.goal==null?'':toUnit(state.goal).toFixed(1);
-  renderStats();renderChart();renderWeeks();renderHist();
+  renderCalendar();renderStats();renderChart();renderWeeks();renderHist();
 }
+
+const DUMBBELL='<svg viewBox="0 0 26 18" aria-hidden="true" fill="currentColor"><rect x="1" y="5" width="3" height="8" rx="1"/><rect x="5" y="2" width="4" height="14" rx="1"/><rect x="9" y="7.5" width="8" height="3"/><rect x="17" y="2" width="4" height="14" rx="1"/><rect x="22" y="5" width="3" height="8" rx="1"/></svg>';
+let calAnchor=today(),calOpen=false,calPicked=null;
+
+function renderCalendar(){
+  const body=$('calBody'),month=calAnchor.slice(0,7),now=today();
+  const logged=new Set(state.entries.map(x=>x.date));
+  body.innerHTML='';
+  for(const week of monthWeeks(calAnchor)){
+    const wrap=document.createElement('div'),clip=document.createElement('div'),row=document.createElement('div');
+    wrap.className='calweek';wrap.dataset.start=week[0];row.className='calrow';
+    for(const date of week){
+      const has=logged.has(date),b=document.createElement('button');
+      b.type='button';b.dataset.date=date;
+      b.className=['day',has&&'has',date===now&&'today',date===calPicked&&has&&'picked',date.slice(0,7)!==month&&'other'].filter(Boolean).join(' ');
+      b.innerHTML='<span>'+Number(date.slice(8))+'</span>'+(has?DUMBBELL:'');
+      b.setAttribute('aria-label',showDate(date)+(has?', weight entered':''));
+      row.appendChild(b);
+    }
+    clip.appendChild(row);wrap.appendChild(clip);body.appendChild(wrap);
+  }
+  showCalendarView();renderCalendarDetail();
+}
+
+// Only toggles classes, so the weeks can animate open and closed.
+function showCalendarView(){
+  const current=mondayOf(calAnchor);
+  [...$('calBody').children].forEach(w=>w.classList.toggle('show',calOpen||w.dataset.start===current));
+  $('calendar').classList.toggle('calmonth',calOpen);
+  const monthName=new Date(calAnchor+'T00:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+  $('calTitle').textContent=(calOpen?monthName+' ▴':showDate(current)+' – '+showDate(addDays(current,6))+' ▾');
+  $('calTitle').setAttribute('aria-expanded',String(calOpen));
+}
+
+function renderCalendarDetail(){
+  const x=state.entries.find(y=>y.date===calPicked);
+  $('calDetail').textContent=x?showDate(x.date)+': '+fmt(x.kg)+' '+state.unit+(x.time?' at '+x.time:'')+(x.note?' — '+x.note:''):'Tap a dumbbell to see the weight.';
+}
+
+function toggleCalendar(){calOpen=!calOpen;showCalendarView()}
+function moveCalendar(step){calAnchor=calOpen?shiftMonth(calAnchor,step):addDays(calAnchor,7*step);renderCalendar()}
+$('calTitle').onclick=toggleCalendar;
+$('calPrev').onclick=()=>moveCalendar(-1);
+$('calNext').onclick=()=>moveCalendar(1);
+$('calBody').onclick=e=>{
+  const day=e.target.closest('.day');
+  if(day&&day.classList.contains('has')){
+    calPicked=day.dataset.date;
+    if(calPicked.slice(0,7)===calAnchor.slice(0,7))calAnchor=calPicked;
+    $('calBody').querySelectorAll('.day').forEach(d=>d.classList.toggle('picked',d===day));
+    renderCalendarDetail();
+  }else if(!calOpen)toggleCalendar();
+};
 
 function renderStats(){
   const e=sorted(),u=state.unit,box=$('stats');box.innerHTML='';
@@ -343,7 +433,7 @@ $('date').addEventListener('input',()=>{dateTouched=$('date').value!==today()});
 function tick(){
   const d=new Date();
   $('clock').textContent=d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+' · '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  if(today()!==lastDay){lastDay=today();if(!dateTouched)$('date').value=lastDay}
+  if(today()!==lastDay){lastDay=today();if(!dateTouched)$('date').value=lastDay;calAnchor=lastDay;renderCalendar()}
 }
 $('impH').onclick=()=>$('fileH').click();
 $('fileH').onchange=async e=>{
