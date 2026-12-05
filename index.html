@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weight Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--text:#1d2433;--muted:#6b7385;--accent:#2f6fed;--good:#1a9d63;--bad:#d9534f;--line:#e3e7ee}
+  @media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b202b;--text:#e8ebf2;--muted:#8d95a8;--accent:#5b8dff;--good:#3ccf8e;--bad:#ff7b76;--line:#2a3140}}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:980px;margin:0 auto;padding:20px}
+  h1{font-size:22px;margin:0 0 16px}
+  .grid{display:grid;gap:14px}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .stat .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .stat .v{font-size:26px;font-weight:600;margin-top:2px}
+  .stat .s{font-size:12px;color:var(--muted)}
+  .good{color:var(--good)}.bad{color:var(--bad)}
+  form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+  label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+  input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  button{cursor:pointer}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  button.ghost{background:transparent}
+  button.del{padding:2px 8px;color:var(--bad);background:transparent;border:none;font-size:16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  #chart{width:100%;height:280px;display:block}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:12px;font-weight:500;text-transform:uppercase}
+  td.n{font-variant-numeric:tabular-nums}
+  .empty{color:var(--muted);text-align:center;padding:30px}
+  .range button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  h2{font-size:15px;margin:0 0 10px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .legend i{display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid}
+  #msg{color:var(--muted);font-size:13px;min-height:18px;margin-top:6px}
+  /* finger-sized controls on touch screens */
+  @media(pointer:coarse){
+    input,select,button{min-height:48px;font-size:16px}
+    button{min-width:48px;touch-action:manipulation}
+    button.del{font-size:20px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row"><div><h1 style="margin:0">⚖️ Weight Tracker</h1><div id="clock" style="color:var(--muted);font-size:13px;margin-bottom:12px"></div></div>
+    <div class="row" style="gap:8px">
+      <select id="unit" title="Units"><option value="kg">kg</option><option value="lb">lb</option></select>
+      <label style="flex-direction:row;align-items:center;gap:6px">Goal
+        <input id="goal" type="number" step="0.1" style="width:80px" placeholder="—"></label>
+    </div>
+  </div>
+
+  <div class="grid stats" id="stats"></div>
+
+  <div class="card" style="margin-top:14px">
+    <form id="form">
+      <label>Date<input id="date" type="date" required></label>
+      <label>Weight<input id="weight" type="number" step="0.1" min="1" max="1000" required style="width:110px"></label>
+      <label style="flex:1;min-width:140px">Note (optional)<input id="note" type="text" maxlength="120"></label>
+      <button class="primary" type="submit">Save entry</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Trend</h2>
+      <div class="range row" style="gap:6px" id="range">
+        <button data-d="30">30d</button><button data-d="90">90d</button>
+        <button data-d="365">1y</button><button data-d="0" class="on">All</button>
+      </div>
+    </div>
+    <svg id="chart"></svg>
+    <div class="legend">
+      <span><i style="border-color:#5b8dff"></i>Weight</span>
+      <span><i style="border-color:#f0a030;border-top-style:dotted"></i>Moving average (last 7 entries)</span>
+      <span><i style="border-color:#e5252a"></i>Weekly average (Mon–Sun)</span>
+      <span><i style="border-color:#1a9d63;border-top-style:dashed"></i>Goal</span>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Weekly averages (Monday–Sunday)</h2>
+      <button class="ghost" id="allWeeks" hidden></button>
+    </div>
+    <div id="weeks"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">History</h2>
+      <div class="row" style="gap:6px">
+        <button class="ghost" id="exp">Export CSV</button>
+        <button class="ghost" id="imp">Import CSV</button>
+        <button class="ghost" id="impH" title="Import body weight from an Apple Health export.xml">Import Apple Health</button>
+        <input type="file" id="fileH" accept=".xml,text/xml" hidden>
+        <input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values" hidden>
+      </div>
+    </div>
+    <div id="hist"></div>
+  </div>
+  <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. Use Export CSV to back it up.</p>
+</div>
+
+<script>
+const KEY='weighttracker.v1';
+let state={unit:'kg',goal:null,entries:[]}; // entries store kg internally
+let rangeDays=0,showAllWeeks=false;
+const WEEKS_SHOWN=8,WEEK_COLOR='#e5252a';
+const $=id=>document.getElementById(id);
+const LB=2.2046226218;
+const toUnit=kg=>state.unit==='kg'?kg:kg*LB;
+const fromUnit=v=>state.unit==='kg'?v:v/LB;
+const fmt=kg=>toUnit(kg).toFixed(1);
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+
+// <logic>
+const isoDay=d=>d.toISOString().slice(0,10);
+const addDays=(date,n)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return isoDay(d)};
+const mondayOf=date=>addDays(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7));
+const isRealDate=date=>{const d=new Date(date+'T00:00:00Z');return !isNaN(d)&&isoDay(d)===date};
+function weeklyAverages(entries){
+  const weeks=new Map();
+  for(const x of entries){const k=mondayOf(x.date);weeks.set(k,[...(weeks.get(k)||[]),x.kg])}
+  return [...weeks.keys()].sort().map(start=>{const v=weeks.get(start);
+    return {start,end:addDays(start,6),kg:v.reduce((a,b)=>a+b,0)/v.length,count:v.length}});
+}
+// Entry to compare the newest one against: 7 to 14 days older, otherwise none.
+function weekAgoEntry(sortedEntries){
+  if(!sortedEntries.length)return null;
+  const last=sortedEntries[sortedEntries.length-1].date,newest=addDays(last,-7),oldest=addDays(last,-14);
+  return sortedEntries.filter(x=>x.date<=newest&&x.date>=oldest).pop()||null;
+}
+function toCsv(entries){
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  return ['date,weight_kg,note,time',...entries.map(x=>x.date+','+x.kg.toFixed(2)+','+q(x.note||'')+','+(x.time||''))].join('\n');
+}
+function parseCsvRow(line){
+  const m=line.match(/^(\d{4}-\d{2}-\d{2}),(\d+(?:\.\d+)?|\.\d+)(?:,("(?:[^"]|"")*"|.*?))?(?:,(\d{2}:\d{2})?)?$/);
+  if(!m||!isRealDate(m[1]))return null;
+  const kg=parseFloat(m[2]);
+  if(!(kg>=1&&kg<=1000))return null;
+  let note=m[3]||'';
+  if(/^".*"$/.test(note))note=note.slice(1,-1).replace(/""/g,'"');
+  return {date:m[1],kg,note,time:m[4]||''};
+}
+// from = weight when the goal was set; it decides whether the goal is a loss or a gain.
+function goalStatus(cur,goal,from){
+  const gain=goal>from,reached=gain?cur>=goal-0.05:cur<=goal+0.05;
+  return {text:reached?'goal reached!':gain?'to gain':'to lose',reached};
+}
+const trendClass=(change,gain)=>change===0?'':(change>0)===gain?'good':'bad';
+const showDate=date=>date.split('-').reverse().join('-');
+// </logic>
+
+const goalFrom=()=>state.goalFrom??sorted()[0]?.kg??state.goal;
+const isGain=()=>state.goal!=null&&state.goal>goalFrom();
+const signed=v=>(v>0?'+':'')+v.toFixed(1);
+const diff=(a,b)=>Number((toUnit(a)-toUnit(b)).toFixed(1));
+
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.entries))state=Object.assign(state,s)}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){say('Could not save (storage unavailable).')}}
+function say(t){$('msg').textContent=t}
+const sorted=()=>[...state.entries].sort((a,b)=>a.date<b.date?-1:1);
+
+function render(){
+  $('unit').value=state.unit;
+  $('goal').value=state.goal==null?'':toUnit(state.goal).toFixed(1);
+  renderStats();renderChart();renderWeeks();renderHist();
+}
+
+function renderStats(){
+  const e=sorted(),u=state.unit,box=$('stats');box.innerHTML='';
+  const add=(l,v,s,cls)=>{const d=document.createElement('div');d.className='card stat';
+    d.innerHTML='<div class="l"></div><div class="v"></div><div class="s"></div>';
+    d.children[0].textContent=l;d.children[1].textContent=v;d.children[2].textContent=(s||'').replace(/([0-9]{2})-([0-9]{2})-([0-9]{4})/g,'$1‑$2‑$3');
+    if(cls)d.children[1].className='v '+cls;box.appendChild(d)};
+  if(!e.length){add('Current','—','Add your first entry');return}
+  const cur=e[e.length-1],first=e[0],gain=isGain();
+  const addChange=(label,from,sub)=>{const d=diff(cur.kg,from);add(label,signed(d)+' '+u,sub,trendClass(d,gain))};
+  add('Current',fmt(cur.kg)+' '+u,showDate(cur.date));
+  const weeks=weeklyAverages(e),thisMonday=mondayOf(today());
+  const found=weeks.findIndex(w=>w.start===thisMonday),i=found>=0?found:weeks.length-1,w=weeks[i],prev=weeks[i-1];
+  add(found>=0?'This week average':'Latest week average',fmt(w.kg)+' '+u,
+    showDate(w.start)+' to '+showDate(w.end)+(prev?' · '+signed(diff(w.kg,prev.kg))+' vs week of '+showDate(prev.start):''));
+  addWeekChart(box,weeks.slice(-WEEKS_SHOWN));
+  addChange('Change since start',first.kg,'from '+fmt(first.kg)+' on '+showDate(first.date));
+  if(e.length>1){
+    const p=e[e.length-2];
+    addChange('Since last entry',p.kg,showDate(p.date));
+    const wk=weekAgoEntry(e);
+    if(wk)addChange('Last 7 days',wk.kg,'since '+showDate(wk.date));
+    else add('Last 7 days','—','No entry 7–14 days earlier');
+  }
+  const kgs=e.map(x=>x.kg);
+  add('Lowest / highest',fmt(Math.min(...kgs))+' / '+fmt(Math.max(...kgs)),u);
+  if(state.goal!=null){const g=goalStatus(cur.kg,state.goal,goalFrom());
+    add('To goal',Math.abs(diff(cur.kg,state.goal)).toFixed(1)+' '+u,g.text,g.reached?'good':'')}
+}
+
+// Small chart of the weekly averages, the same size as the other stat cards.
+function addWeekChart(box,weeks){
+  const card=document.createElement('div');card.className='card stat';card.id='weekCard';
+  card.innerHTML='<div class="l">Weekly average chart</div><svg id="weekChart" style="display:block;width:100%;height:46px;margin:4px 0"></svg><div class="s"></div>';
+  box.appendChild(card);
+  const first=weeks[0],last=weeks[weeks.length-1];
+  card.lastChild.textContent=weeks.length>1?fmt(first.kg)+' → '+fmt(last.kg)+' '+state.unit+' · '+weeks.length+' weeks':fmt(last.kg)+' '+state.unit+' · 1 week';
+  const svg=card.querySelector('svg'),NS='http://www.w3.org/2000/svg',W=svg.clientWidth||150,H=46,p=5;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  const vals=weeks.map(w=>w.kg),lo=Math.min(...vals),hi=Math.max(...vals);
+  const X=i=>weeks.length>1?p+i/(weeks.length-1)*(W-2*p):W/2;
+  const Y=v=>hi>lo?p+(hi-v)/(hi-lo)*(H-2*p):H/2;
+  const mk=(parent,t,a)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);parent.appendChild(n);return n};
+  mk(svg,'polyline',{points:weeks.map((w,i)=>X(i)+','+Y(w.kg)).join(' '),fill:'none',stroke:WEEK_COLOR,'stroke-width':2.5,'stroke-linejoin':'round'});
+  weeks.forEach((w,i)=>{const c=mk(svg,'circle',{cx:X(i),cy:Y(w.kg),r:3.5,fill:WEEK_COLOR});
+    mk(c,'title',{}).textContent='Week '+showDate(w.start)+' to '+showDate(w.end)+': average '+fmt(w.kg)+' '+state.unit});
+}
+
+function renderChart(){
+  const svg=$('chart');svg.innerHTML='';
+  let e=sorted();
+  if(rangeDays){const c=new Date();c.setDate(c.getDate()-rangeDays);e=e.filter(x=>new Date(x.date)>=c)}
+  // Match the drawing to the element's real width so text and dots are never stretched.
+  const NS='http://www.w3.org/2000/svg',W=Math.max(svg.clientWidth,280),H=280,pl=46,pr=14,pt=14,pb=28;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  const mk=(t,a,txt)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(txt!=null)n.textContent=txt;svg.appendChild(n);return n};
+  if(e.length<2){mk('text',{x:W/2,y:H/2,'text-anchor':'middle',fill:'#8d95a8','font-size':14},e.length?'Add one more entry to see a trend':'No data in this range');return}
+  const from=e[0].date,to=e[e.length-1].date;
+  const weeks=weeklyAverages(state.entries).filter(w=>w.end>=from&&w.start<=to);
+  const vals=[...e,...weeks].map(x=>toUnit(x.kg));if(state.goal!=null)vals.push(toUnit(state.goal));
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo||1)*.15;lo-=pad;hi+=pad;
+  const t0=new Date(e[0].date).getTime(),t1=new Date(e[e.length-1].date).getTime()||t0+1;
+  const X=d=>pl+(new Date(d).getTime()-t0)/((t1-t0)||1)*(W-pl-pr);
+  const Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);
+    mk('line',{x1:pl,x2:W-pr,y1:y,y2:y,stroke:'#8d95a833'});
+    mk('text',{x:pl-6,y:y+4,'text-anchor':'end',fill:'#8d95a8','font-size':11},v.toFixed(1))}
+  mk('text',{x:pl,y:H-8,fill:'#8d95a8','font-size':11},showDate(e[0].date));
+  mk('text',{x:W-pr,y:H-8,'text-anchor':'end',fill:'#8d95a8','font-size':11},showDate(e[e.length-1].date));
+  if(state.goal!=null){const y=Y(toUnit(state.goal));
+    mk('line',{x1:pl,x2:W-pr,y1:y,y2:y,stroke:'#1a9d63','stroke-dasharray':'6 4'});
+    mk('text',{x:W-pr,y:y-4,'text-anchor':'end',fill:'#1a9d63','font-size':11},'goal')}
+  weeks.forEach(w=>{const y=Y(toUnit(w.kg));
+    const l=mk('line',{x1:X(w.start<from?from:w.start),x2:X(w.end>to?to:w.end),y1:y,y2:y,stroke:WEEK_COLOR,'stroke-width':3,'stroke-linecap':'round'});
+    const t=document.createElementNS(NS,'title');t.textContent='Week '+showDate(w.start)+' to '+showDate(w.end)+': average '+fmt(w.kg)+' '+state.unit;l.appendChild(t)});
+  // 7-point moving average
+  const ma=e.map((x,i)=>{const s=e.slice(Math.max(0,i-6),i+1);return [x.date,s.reduce((a,b)=>a+toUnit(b.kg),0)/s.length]});
+  const pts=e.map(x=>X(x.date)+','+Y(toUnit(x.kg))).join(' ');
+  mk('polyline',{points:pts,fill:'none',stroke:'#5b8dff','stroke-width':2.5,'stroke-linejoin':'round'});
+  if(e.length>=4)mk('polyline',{points:ma.map(m=>X(m[0])+','+Y(m[1])).join(' '),fill:'none',stroke:'#f0a030','stroke-width':2,'stroke-dasharray':'2 4'});
+  e.forEach(x=>{const c=mk('circle',{cx:X(x.date),cy:Y(toUnit(x.kg)),r:3.5,fill:'#5b8dff'});
+    const t=document.createElementNS(NS,'title');t.textContent=showDate(x.date)+': '+fmt(x.kg)+' '+state.unit+(x.note?' — '+x.note:'');c.appendChild(t)});
+}
+
+function renderWeeks(){
+  const all=weeklyAverages(state.entries).reverse(),box=$('weeks'),more=$('allWeeks');
+  more.hidden=all.length<=WEEKS_SHOWN;
+  more.textContent=showAllWeeks?'Show fewer':'Show all '+all.length+' weeks';
+  if(!all.length){box.innerHTML='<div class="empty">No entries yet.</div>';return}
+  const t=document.createElement('table'),gain=isGain();
+  t.innerHTML='<thead><tr><th>Week (Mon – Sun)</th><th>Average</th><th>Change</th><th>Entries</th></tr></thead>';
+  const b=document.createElement('tbody');
+  all.slice(0,showAllWeeks?all.length:WEEKS_SHOWN).forEach((w,i)=>{const prev=all[i+1],tr=document.createElement('tr');
+    const cell=(txt,cls)=>{const td=document.createElement('td');td.textContent=txt;if(cls)td.className=cls;tr.appendChild(td)};
+    cell(showDate(w.start)+' – '+showDate(w.end));cell(fmt(w.kg)+' '+state.unit,'n');
+    if(prev){const d=diff(w.kg,prev.kg);cell(signed(d),'n '+trendClass(d,gain))}else cell('—','n');
+    cell(String(w.count),'n');b.appendChild(tr)});
+  t.appendChild(b);box.innerHTML='';box.appendChild(t);
+}
+
+function renderHist(){
+  const e=sorted().reverse(),h=$('hist');
+  if(!e.length){h.innerHTML='<div class="empty">No entries yet.</div>';return}
+  const t=document.createElement('table');
+  t.innerHTML='<thead><tr><th>Date</th><th>Weight</th><th>Change</th><th>Note</th><th></th></tr></thead>';
+  const b=document.createElement('tbody');
+  e.forEach((x,i)=>{const prev=e[i+1];const tr=document.createElement('tr');
+    const cell=(txt,cls)=>{const td=document.createElement('td');td.textContent=txt;if(cls)td.className=cls;tr.appendChild(td);return td};
+    cell(showDate(x.date)+(x.time?'  '+x.time:''));cell(fmt(x.kg)+' '+state.unit,'n');
+    if(prev){const d=diff(x.kg,prev.kg);cell(signed(d),'n '+trendClass(d,isGain()))}else cell('—','n');
+    cell(x.note||'');
+    const td=document.createElement('td');const bt=document.createElement('button');bt.className='del';bt.textContent='✕';bt.title='Delete';
+    bt.onclick=()=>{if(bt.dataset.s){state.entries=state.entries.filter(y=>y.id!==x.id);save();render()}else{bt.dataset.s=1;bt.textContent='Sure?';setTimeout(()=>{bt.dataset.s='';bt.textContent='✕'},2500)}};
+    td.appendChild(bt);tr.appendChild(td);b.appendChild(tr)});
+  t.appendChild(b);h.innerHTML='';h.appendChild(t);
+}
+
+$('form').onsubmit=ev=>{
+  ev.preventDefault();
+  const date=$('date').value,v=parseFloat($('weight').value);
+  if(!date||!(v>0))return;
+  const kg=fromUnit(v),note=$('note').value.trim();
+  const ex=state.entries.find(x=>x.date===date);
+  // Only today's entry gets the clock time; backdated ones keep what they had.
+  const time=date===today()?nowTime():(ex?.time||'');
+  const entry={id:ex?ex.id:Date.now()+Math.random(),date,kg,note,time};
+  state.entries=ex?state.entries.map(x=>x===ex?entry:x):[...state.entries,entry];
+  say((ex?'Updated entry for ':'Saved entry for ')+showDate(date)+'.');
+  save();$('weight').value='';$('note').value='';render();$('weight').focus();
+};
+$('unit').onchange=e=>{state.unit=e.target.value;save();render()};
+$('goal').onchange=e=>{const v=parseFloat(e.target.value);state.goal=v>0?fromUnit(v):null;
+  state.goalFrom=state.goal==null?null:(sorted().pop()?.kg??null);save();render()};
+$('allWeeks').onclick=()=>{showAllWeeks=!showAllWeeks;renderWeeks()};
+window.addEventListener('resize',()=>{renderStats();renderChart()});
+$('range').onclick=e=>{const b=e.target.closest('button');if(!b)return;rangeDays=+b.dataset.d;
+  [...$('range').children].forEach(x=>x.classList.toggle('on',x===b));renderChart()};
+
+$('exp').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([toCsv(sorted())],{type:'text/csv'}));
+  a.download='weight-'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const lines=(await f.text()).replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
+  const body=lines.slice(/^date/i.test(lines[0])?1:0);
+  const rows=body.map(parseCsvRow).filter(Boolean);
+  for(const r of rows){
+    const ex=state.entries.find(x=>x.date===r.date);
+    const entry={...r,id:ex?ex.id:Date.now()+Math.random(),time:r.time||ex?.time||''};
+    state.entries=ex?state.entries.map(x=>x===ex?entry:x):[...state.entries,entry];
+  }
+  const bad=body.length-rows.length;
+  save();render();say('Imported '+rows.length+' entries (CSV weights are in kg).'+(bad?' Skipped '+bad+' invalid rows.':''));e.target.value='';
+};
+
+const nowTime=()=>new Date().toTimeString().slice(0,5);
+let lastDay=today(),dateTouched=false;
+$('date').addEventListener('input',()=>{dateTouched=$('date').value!==today()});
+function tick(){
+  const d=new Date();
+  $('clock').textContent=d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+' · '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  if(today()!==lastDay){lastDay=today();if(!dateTouched)$('date').value=lastDay}
+}
+$('impH').onclick=()=>$('fileH').click();
+$('fileH').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  say('Reading Apple Health export… 0%');
+  const best={}; // date -> {t,kg}
+  const attr=(tag,n)=>{const m=tag.match(new RegExp('\\b'+n+'="([^"]*)"'));return m?m[1]:null};
+  const rd=f.stream().getReader(),dec=new TextDecoder();let buf='',read=0,found=0,lastUi=0;
+  const scan=(final)=>{
+    const re=/<Record\b[^>]*>/g;let m,end=0;
+    while((m=re.exec(buf))){end=re.lastIndex;const t=m[0];
+      if(t.indexOf('HKQuantityTypeIdentifierBodyMass"')<0||t.indexOf('BodyMassIndex')>=0)continue;
+      const v=parseFloat(attr(t,'value')),u=(attr(t,'unit')||'kg').toLowerCase(),sd=attr(t,'startDate');
+      if(!(v>0)||!sd)continue;
+      const kg=u==='lb'?v/LB:u==='g'?v/1000:u==='st'?v*6.35029:v;
+      const d=sd.slice(0,10),ts=sd.slice(11,16);
+      if(!best[d]||sd>best[d].sd){best[d]={sd,kg,time:ts};}
+      found++;
+    }
+    const lt=buf.lastIndexOf('<Record');
+    buf=final?'':buf.slice(Math.max(end,lt>=0&&lt>=end?lt:end));
+  };
+  try{
+    for(;;){const {done,value}=await rd.read();if(done)break;
+      read+=value.length;buf+=dec.decode(value,{stream:true});scan(false);
+      if(Date.now()-lastUi>200){lastUi=Date.now();say('Reading Apple Health export… '+Math.round(read/f.size*100)+'%');await new Promise(r=>setTimeout(r))}}
+    buf+=dec.decode();scan(true);
+  }catch(err){say('Could not read that file: '+err.message);e.target.value='';return}
+  let added=0,skipped=0;
+  for(const d in best){
+    if(state.entries.some(x=>x.date===d)){skipped++;continue}
+    state.entries.push({id:Date.now()+Math.random(),date:d,kg:best[d].kg,note:'Apple Health',time:best[d].time});added++;
+  }
+  save();render();
+  say(found?('Apple Health: added '+added+' days of weight, skipped '+skipped+' dates you already have ('+found+' readings found).'):'No body-weight readings found. Make sure you picked export.xml (not export_cda.xml).');
+  e.target.value='';
+};
+load();$('date').value=today();render();tick();setInterval(tick,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+// Installable offline app: only works from a web address, not when opened as a file.
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(err=>say('Offline mode unavailable: '+err.message));
+  navigator.storage?.persist?.(); // ask the browser not to evict saved entries
+}
+</script>
+</body>
+</html>
