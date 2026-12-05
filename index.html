@@ -74,7 +74,7 @@
     <div class="row" style="gap:8px">
       <select id="unit" title="Units"><option value="kg">kg</option><option value="lb">lb</option></select>
       <label style="flex-direction:row;align-items:center;gap:6px">Goal
-        <input id="goal" type="number" step="0.1" style="width:80px" placeholder="—"></label>
+        <input id="goal" type="number" step="0.01" style="width:80px" placeholder="—"></label>
     </div>
   </div>
 
@@ -94,7 +94,7 @@
   <div class="card" style="margin-top:14px">
     <form id="form">
       <label>Date<input id="date" type="date" required></label>
-      <label>Weight<input id="weight" type="number" step="0.1" min="1" max="1000" required style="width:110px"></label>
+      <label>Weight<input id="weight" type="number" step="0.01" min="1" max="1000" required style="width:110px"></label>
       <label style="flex:1;min-width:140px">Note (optional)<input id="note" type="text" maxlength="120"></label>
       <button class="primary" type="submit">Save entry</button>
     </form>
@@ -105,8 +105,11 @@
     <div class="row" style="margin-bottom:8px">
       <h2 style="margin:0">Trend</h2>
       <div class="range row" style="gap:6px" id="range">
-        <button data-d="30">30d</button><button data-d="90">90d</button>
-        <button data-d="365">1y</button><button data-d="0" class="on">All</button>
+        <button data-r="day" title="Last 7 days including today">Daily</button>
+        <button data-r="week" title="This week, from Monday">Weekly</button>
+        <button data-r="month" title="This month, from the 1st">Monthly</button>
+        <button data-r="year" title="This year, from 1 January">Yearly</button>
+        <button data-r="all" class="on">All</button>
       </div>
     </div>
     <svg id="chart"></svg>
@@ -145,13 +148,13 @@
 <script>
 const KEY='weighttracker.v1';
 let state={unit:'kg',goal:null,entries:[]}; // entries store kg internally
-let rangeDays=0,showAllWeeks=false;
+let range='all',showAllWeeks=false;
 const WEEKS_SHOWN=8,WEEK_COLOR='#e5252a';
 const $=id=>document.getElementById(id);
 const LB=2.2046226218;
 const toUnit=kg=>state.unit==='kg'?kg:kg*LB;
 const fromUnit=v=>state.unit==='kg'?v:v/LB;
-const fmt=kg=>toUnit(kg).toFixed(1);
+const fmt=kg=>toUnit(kg).toFixed(2);
 const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 
 // <logic>
@@ -164,6 +167,11 @@ function weeklyAverages(entries){
   for(const x of entries){const k=mondayOf(x.date);weeks.set(k,[...(weeks.get(k)||[]),x.kg])}
   return [...weeks.keys()].sort().map(start=>{const v=weeks.get(start);
     return {start,end:addDays(start,6),kg:v.reduce((a,b)=>a+b,0)/v.length,count:v.length}});
+}
+// This calendar week (from however many weigh-ins it has so far) and the one right before it.
+function weekComparison(entries,today){
+  const weeks=weeklyAverages(entries),monday=mondayOf(today),find=start=>weeks.find(w=>w.start===start)||null;
+  return {current:find(monday),previous:find(addDays(monday,-7))};
 }
 // Entry to compare the newest one against: 7 to 14 days older, otherwise none.
 function weekAgoEntry(sortedEntries){
@@ -186,11 +194,11 @@ function parseCsvRow(line){
 }
 // from = weight when the goal was set; it decides whether the goal is a loss or a gain.
 function goalStatus(cur,goal,from){
-  const gain=goal>from,reached=gain?cur>=goal-0.05:cur<=goal+0.05;
+  const gain=goal>from,reached=gain?cur>=goal-0.005:cur<=goal+0.005;
   return {text:reached?'goal reached!':gain?'to gain':'to lose',reached};
 }
 const trendClass=(change,gain)=>change===0?'':(change>0)===gain?'good':'bad';
-const showDate=date=>date.split('-').reverse().join('-');
+const showDate=date=>date.split('-').reverse().join('.');
 const shiftMonth=(date,n)=>{const d=new Date(date.slice(0,7)+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return isoDay(d)};
 // Every Monday-to-Sunday week that contains a day of the given date's month.
 function monthWeeks(date){
@@ -199,12 +207,30 @@ function monthWeeks(date){
     weeks.push([0,1,2,3,4,5,6].map(i=>addDays(start,i)));
   return weeks;
 }
+// How the screen was left: only accept values the app can actually show.
+function restoreView(raw){
+  let v={};
+  try{v=JSON.parse(raw)||{}}catch(e){/* damaged settings: use the defaults */}
+  const date=d=>typeof d==='string'&&isRealDate(d)?d:null;
+  return {range:['day','week','month','year'].includes(v.range)?v.range:'all',showAllWeeks:v.showAllWeeks===true,
+    calOpen:v.calOpen===true,calPicked:date(v.calPicked),calAnchor:date(v.calAnchor)};
+}
+// Difference between two weights as displayed (two decimals), so it always adds up on screen.
+const shownChange=(a,b)=>Number((Number(a.toFixed(2))-Number(b.toFixed(2))).toFixed(2));
+// First and last day of a trend period; null means everything.
+function rangeBounds(range,today){
+  if(range==='day')return {from:addDays(today,-6),to:today};
+  if(range==='week')return {from:mondayOf(today),to:addDays(mondayOf(today),6)};
+  if(range==='month')return {from:shiftMonth(today,0),to:addDays(shiftMonth(today,1),-1)};
+  if(range==='year')return {from:today.slice(0,4)+'-01-01',to:today.slice(0,4)+'-12-31'};
+  return null;
+}
 // </logic>
 
 const goalFrom=()=>state.goalFrom??sorted()[0]?.kg??state.goal;
 const isGain=()=>state.goal!=null&&state.goal>goalFrom();
-const signed=v=>(v>0?'+':'')+v.toFixed(1);
-const diff=(a,b)=>Number((toUnit(a)-toUnit(b)).toFixed(1));
+const signed=v=>(v>0?'+':'')+v.toFixed(2);
+const diff=(a,b)=>shownChange(toUnit(a),toUnit(b));
 
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.entries))state=Object.assign(state,s)}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){say('Could not save (storage unavailable).')}}
@@ -213,7 +239,7 @@ const sorted=()=>[...state.entries].sort((a,b)=>a.date<b.date?-1:1);
 
 function render(){
   $('unit').value=state.unit;
-  $('goal').value=state.goal==null?'':toUnit(state.goal).toFixed(1);
+  $('goal').value=state.goal==null?'':toUnit(state.goal).toFixed(2);
   renderCalendar();renderStats();renderChart();renderWeeks();renderHist();
 }
 
@@ -240,8 +266,27 @@ function renderCalendar(){
   showCalendarView();renderCalendarDetail();
 }
 
+// View settings are kept apart from the weight entries.
+const VIEW_KEY='weighttracker.view.v1';
+function saveView(){
+  // A calendar left on the current week is not pinned, so it keeps following today.
+  const anchor=mondayOf(calAnchor)===mondayOf(today())?null:calAnchor;
+  try{localStorage.setItem(VIEW_KEY,JSON.stringify({range,showAllWeeks,calOpen,calPicked,calAnchor:anchor}))}
+  catch(e){say('Could not remember the view (storage unavailable).')}
+}
+function loadView(){
+  let raw=null;
+  try{raw=localStorage.getItem(VIEW_KEY)}catch(e){say('Could not read the saved view (storage unavailable).')}
+  const v=restoreView(raw);
+  ({range,showAllWeeks,calOpen,calPicked}=v);
+  calAnchor=v.calAnchor||today();
+  markRange();
+}
+function markRange(){[...$('range').children].forEach(b=>b.classList.toggle('on',b.dataset.r===range))}
+
 // Only toggles classes, so the weeks can animate open and closed.
 function showCalendarView(){
+  saveView();
   const current=mondayOf(calAnchor);
   [...$('calBody').children].forEach(w=>w.classList.toggle('show',calOpen||w.dataset.start===current));
   $('calendar').classList.toggle('calmonth',calOpen);
@@ -266,7 +311,7 @@ $('calBody').onclick=e=>{
     calPicked=day.dataset.date;
     if(calPicked.slice(0,7)===calAnchor.slice(0,7))calAnchor=calPicked;
     $('calBody').querySelectorAll('.day').forEach(d=>d.classList.toggle('picked',d===day));
-    renderCalendarDetail();
+    renderCalendarDetail();saveView();
   }else if(!calOpen)toggleCalendar();
 };
 
@@ -274,11 +319,15 @@ function renderStats(){
   const e=sorted(),u=state.unit,box=$('stats');box.innerHTML='';
   const add=(l,v,s,cls)=>{const d=document.createElement('div');d.className='card stat';
     d.innerHTML='<div class="l"></div><div class="v"></div><div class="s"></div>';
-    d.children[0].textContent=l;d.children[1].textContent=v;d.children[2].textContent=(s||'').replace(/([0-9]{2})-([0-9]{2})-([0-9]{4})/g,'$1‑$2‑$3');
+    d.children[0].textContent=l;d.children[1].textContent=v;d.children[2].textContent=s||'';
     if(cls)d.children[1].className='v '+cls;box.appendChild(d)};
   if(!e.length){add('Current','—','Add your first entry');return}
   const cur=e[e.length-1],first=e[0],gain=isGain();
   const addChange=(label,from,sub)=>{const d=diff(cur.kg,from);add(label,signed(d)+' '+u,sub,trendClass(d,gain))};
+  const {current:now,previous:before}=weekComparison(e,today()),count=w=>w.count+(w.count===1?' weigh-in':' weigh-ins');
+  if(now&&before){const d=diff(now.kg,before.kg);
+    add('This week vs last week',signed(d)+' '+u,'Now '+fmt(now.kg)+' ('+count(now)+') · last week '+fmt(before.kg)+' ('+count(before)+')',trendClass(d,gain))}
+  else add('This week vs last week','—',now?'Now '+fmt(now.kg)+' ('+count(now)+') · no weigh-in last week':'No weigh-in this week yet'+(before?' · last week '+fmt(before.kg):''));
   add('Current',fmt(cur.kg)+' '+u,showDate(cur.date));
   const weeks=weeklyAverages(e),thisMonday=mondayOf(today());
   const found=weeks.findIndex(w=>w.start===thisMonday),i=found>=0?found:weeks.length-1,w=weeks[i],prev=weeks[i-1];
@@ -296,7 +345,7 @@ function renderStats(){
   const kgs=e.map(x=>x.kg);
   add('Lowest / highest',fmt(Math.min(...kgs))+' / '+fmt(Math.max(...kgs)),u);
   if(state.goal!=null){const g=goalStatus(cur.kg,state.goal,goalFrom());
-    add('To goal',Math.abs(diff(cur.kg,state.goal)).toFixed(1)+' '+u,g.text,g.reached?'good':'')}
+    add('To goal',Math.abs(diff(cur.kg,state.goal)).toFixed(2)+' '+u,g.text,g.reached?'good':'')}
 }
 
 // Small chart of the weekly averages, the same size as the other stat cards.
@@ -319,25 +368,29 @@ function addWeekChart(box,weeks){
 
 function renderChart(){
   const svg=$('chart');svg.innerHTML='';
-  let e=sorted();
-  if(rangeDays){const c=new Date();c.setDate(c.getDate()-rangeDays);e=e.filter(x=>new Date(x.date)>=c)}
+  const every=sorted(),bounds=rangeBounds(range,today());
+  const e=bounds?every.filter(x=>x.date>=bounds.from&&x.date<=bounds.to):every;
   // Match the drawing to the element's real width so text and dots are never stretched.
   const NS='http://www.w3.org/2000/svg',W=Math.max(svg.clientWidth,280),H=280,pl=46,pr=14,pt=14,pb=28;
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
   const mk=(t,a,txt)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(txt!=null)n.textContent=txt;svg.appendChild(n);return n};
-  if(e.length<2){mk('text',{x:W/2,y:H/2,'text-anchor':'middle',fill:'#8d95a8','font-size':14},e.length?'Add one more entry to see a trend':'No data in this range');return}
-  const from=e[0].date,to=e[e.length-1].date;
+  if(!e.length){mk('text',{x:W/2,y:H/2,'text-anchor':'middle',fill:'#8d95a8','font-size':14},'No data in this period');return}
+  // A chosen period always spans its full length; "All" spans the entries.
+  const {from,to}=bounds||{from:e[0].date,to:e[e.length-1].date};
   const weeks=weeklyAverages(state.entries).filter(w=>w.end>=from&&w.start<=to);
+  // Averaged over the full history, so a short period still includes the entries before it.
+  const ma=e.map(x=>{const i=every.indexOf(x),s=every.slice(Math.max(0,i-6),i+1);return [x.date,s.reduce((a,b)=>a+toUnit(b.kg),0)/s.length]});
   const vals=[...e,...weeks].map(x=>toUnit(x.kg));if(state.goal!=null)vals.push(toUnit(state.goal));
+  if(every.length>=4)vals.push(...ma.map(m=>m[1]));
   let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo||1)*.15;lo-=pad;hi+=pad;
-  const t0=new Date(e[0].date).getTime(),t1=new Date(e[e.length-1].date).getTime()||t0+1;
-  const X=d=>pl+(new Date(d).getTime()-t0)/((t1-t0)||1)*(W-pl-pr);
+  const t0=new Date(from).getTime(),t1=new Date(to).getTime();
+  const X=d=>pl+(t1>t0?(new Date(d).getTime()-t0)/(t1-t0):.5)*(W-pl-pr);
   const Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
   for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);
     mk('line',{x1:pl,x2:W-pr,y1:y,y2:y,stroke:'#8d95a833'});
-    mk('text',{x:pl-6,y:y+4,'text-anchor':'end',fill:'#8d95a8','font-size':11},v.toFixed(1))}
-  mk('text',{x:pl,y:H-8,fill:'#8d95a8','font-size':11},showDate(e[0].date));
-  mk('text',{x:W-pr,y:H-8,'text-anchor':'end',fill:'#8d95a8','font-size':11},showDate(e[e.length-1].date));
+    mk('text',{x:pl-6,y:y+4,'text-anchor':'end',fill:'#8d95a8','font-size':11},v.toFixed(2))}
+  mk('text',{x:pl,y:H-8,fill:'#8d95a8','font-size':11},showDate(from));
+  mk('text',{x:W-pr,y:H-8,'text-anchor':'end',fill:'#8d95a8','font-size':11},showDate(to));
   if(state.goal!=null){const y=Y(toUnit(state.goal));
     mk('line',{x1:pl,x2:W-pr,y1:y,y2:y,stroke:'#1a9d63','stroke-dasharray':'6 4'});
     mk('text',{x:W-pr,y:y-4,'text-anchor':'end',fill:'#1a9d63','font-size':11},'goal')}
@@ -345,10 +398,9 @@ function renderChart(){
     const l=mk('line',{x1:X(w.start<from?from:w.start),x2:X(w.end>to?to:w.end),y1:y,y2:y,stroke:WEEK_COLOR,'stroke-width':3,'stroke-linecap':'round'});
     const t=document.createElementNS(NS,'title');t.textContent='Week '+showDate(w.start)+' to '+showDate(w.end)+': average '+fmt(w.kg)+' '+state.unit;l.appendChild(t)});
   // 7-point moving average
-  const ma=e.map((x,i)=>{const s=e.slice(Math.max(0,i-6),i+1);return [x.date,s.reduce((a,b)=>a+toUnit(b.kg),0)/s.length]});
   const pts=e.map(x=>X(x.date)+','+Y(toUnit(x.kg))).join(' ');
   mk('polyline',{points:pts,fill:'none',stroke:'#5b8dff','stroke-width':2.5,'stroke-linejoin':'round'});
-  if(e.length>=4)mk('polyline',{points:ma.map(m=>X(m[0])+','+Y(m[1])).join(' '),fill:'none',stroke:'#f0a030','stroke-width':2,'stroke-dasharray':'2 4'});
+  if(every.length>=4)mk('polyline',{points:ma.map(m=>X(m[0])+','+Y(m[1])).join(' '),fill:'none',stroke:'#f0a030','stroke-width':2,'stroke-dasharray':'2 4'});
   e.forEach(x=>{const c=mk('circle',{cx:X(x.date),cy:Y(toUnit(x.kg)),r:3.5,fill:'#5b8dff'});
     const t=document.createElementNS(NS,'title');t.textContent=showDate(x.date)+': '+fmt(x.kg)+' '+state.unit+(x.note?' — '+x.note:'');c.appendChild(t)});
 }
@@ -402,10 +454,10 @@ $('form').onsubmit=ev=>{
 $('unit').onchange=e=>{state.unit=e.target.value;save();render()};
 $('goal').onchange=e=>{const v=parseFloat(e.target.value);state.goal=v>0?fromUnit(v):null;
   state.goalFrom=state.goal==null?null:(sorted().pop()?.kg??null);save();render()};
-$('allWeeks').onclick=()=>{showAllWeeks=!showAllWeeks;renderWeeks()};
+$('allWeeks').onclick=()=>{showAllWeeks=!showAllWeeks;saveView();renderWeeks()};
 window.addEventListener('resize',()=>{renderStats();renderChart()});
-$('range').onclick=e=>{const b=e.target.closest('button');if(!b)return;rangeDays=+b.dataset.d;
-  [...$('range').children].forEach(x=>x.classList.toggle('on',x===b));renderChart()};
+$('range').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=b.dataset.r;
+  markRange();saveView();renderChart()};
 
 $('exp').onclick=()=>{
   const a=document.createElement('a');
@@ -433,7 +485,9 @@ $('date').addEventListener('input',()=>{dateTouched=$('date').value!==today()});
 function tick(){
   const d=new Date();
   $('clock').textContent=d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+' · '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  if(today()!==lastDay){lastDay=today();if(!dateTouched)$('date').value=lastDay;calAnchor=lastDay;renderCalendar()}
+  if(today()!==lastDay){
+    if(mondayOf(calAnchor)===mondayOf(lastDay))calAnchor=today();
+    lastDay=today();if(!dateTouched)$('date').value=lastDay;render()}
 }
 $('impH').onclick=()=>$('fileH').click();
 $('fileH').onchange=async e=>{
@@ -471,7 +525,7 @@ $('fileH').onchange=async e=>{
   say(found?('Apple Health: added '+added+' days of weight, skipped '+skipped+' dates you already have ('+found+' readings found).'):'No body-weight readings found. Make sure you picked export.xml (not export_cda.xml).');
   e.target.value='';
 };
-load();$('date').value=today();render();tick();setInterval(tick,15000);
+load();loadView();$('date').value=today();render();tick();setInterval(tick,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 // Installable offline app: only works from a web address, not when opened as a file.
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
