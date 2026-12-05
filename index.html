@@ -46,6 +46,8 @@
   #msg{color:var(--muted);font-size:13px;min-height:18px;margin-top:6px}
   .calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   #calTitle{flex:1;font-weight:600;text-align:left;background:transparent}
+  #chartTitle{flex:1;font-weight:600}
+  .calhead button:disabled{opacity:.35;cursor:default}
   .calrow,.calnames{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
   .calnames{color:var(--muted);font-size:12px;text-align:center;text-transform:uppercase}
   #calBody{cursor:pointer}
@@ -135,6 +137,11 @@
         <button data-r="year" title="This year, from 1 January">Yearly</button>
         <button data-r="all" class="on">All</button>
       </div>
+    </div>
+    <div class="calhead">
+      <button class="ghost" id="chartPrev" aria-label="Earlier period">‹</button>
+      <button class="ghost" id="chartTitle" title="Back to the current period"></button>
+      <button class="ghost" id="chartNext" aria-label="Later period">›</button>
     </div>
     <svg id="chart"></svg>
     <div class="legend">
@@ -283,7 +290,7 @@ function restoreView(raw){
   try{v=JSON.parse(raw)||{}}catch(e){/* damaged settings: use the defaults */}
   const date=d=>typeof d==='string'&&isRealDate(d)?d:null;
   return {range:['day','week','month','year'].includes(v.range)?v.range:'all',showAllWeeks:v.showAllWeeks===true,
-    calOpen:v.calOpen===true,calPicked:date(v.calPicked),calAnchor:date(v.calAnchor)};
+    calOpen:v.calOpen===true,calPicked:date(v.calPicked),calAnchor:date(v.calAnchor),chartAnchor:date(v.chartAnchor)};
 }
 // Difference between two weights as displayed (two decimals), so it always adds up on screen.
 const shownChange=(a,b)=>Number((Number(a.toFixed(2))-Number(b.toFixed(2))).toFixed(2));
@@ -294,6 +301,19 @@ function rangeBounds(range,today){
   if(range==='month')return {from:shiftMonth(today,0),to:addDays(shiftMonth(today,1),-1)};
   if(range==='year')return {from:today.slice(0,4)+'-01-01',to:today.slice(0,4)+'-12-31'};
   return null;
+}
+// Moves the shown period by whole steps. null stands for the current one, which follows today.
+function shiftPeriod(range,anchor,step,today){
+  const from=anchor||today;
+  const moved=range==='month'?shiftMonth(from,step):range==='year'?(Number(from.slice(0,4))+step)+'-01-01':addDays(from,7*step);
+  if(range==='day')return moved>=today?null:moved;
+  return rangeBounds(range,moved).from>=rangeBounds(range,today).from?null:moved;
+}
+function periodLabel(range,bounds){
+  if(!bounds)return 'All entries';
+  if(range==='year')return bounds.from.slice(0,4);
+  if(range==='month')return new Date(bounds.from+'T00:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+  return showDate(bounds.from)+' – '+showDate(bounds.to);
 }
 // </logic>
 
@@ -315,7 +335,7 @@ function render(){
 }
 
 const DUMBBELL='<svg viewBox="0 0 26 18" aria-hidden="true" fill="currentColor"><rect x="1" y="5" width="3" height="8" rx="1"/><rect x="5" y="2" width="4" height="14" rx="1"/><rect x="9" y="7.5" width="8" height="3"/><rect x="17" y="2" width="4" height="14" rx="1"/><rect x="22" y="5" width="3" height="8" rx="1"/></svg>';
-let calAnchor=today(),calOpen=false,calPicked=null;
+let calAnchor=today(),calOpen=false,calPicked=null,chartAnchor=null;
 
 function renderCalendar(){
   const body=$('calBody'),month=calAnchor.slice(0,7),now=today();
@@ -342,14 +362,14 @@ const VIEW_KEY='weighttracker.view.v1';
 function saveView(){
   // A calendar left on the current week is not pinned, so it keeps following today.
   const anchor=mondayOf(calAnchor)===mondayOf(today())?null:calAnchor;
-  try{localStorage.setItem(VIEW_KEY,JSON.stringify({range,showAllWeeks,calOpen,calPicked,calAnchor:anchor}))}
+  try{localStorage.setItem(VIEW_KEY,JSON.stringify({range,showAllWeeks,calOpen,calPicked,calAnchor:anchor,chartAnchor}))}
   catch(e){say('Could not remember the view (storage unavailable).')}
 }
 function loadView(){
   let raw=null;
   try{raw=localStorage.getItem(VIEW_KEY)}catch(e){say('Could not read the saved view (storage unavailable).')}
   const v=restoreView(raw);
-  ({range,showAllWeeks,calOpen,calPicked}=v);
+  ({range,showAllWeeks,calOpen,calPicked,chartAnchor}=v);
   calAnchor=v.calAnchor||today();
   markRange();
 }
@@ -444,7 +464,11 @@ let chartPicked=null,chartPoints=[],chartWidth=0;
 function renderChart(){
   const svg=$('chart');svg.innerHTML='';
   chartPoints=[];$('chartDetail').replaceChildren();
-  const every=sorted(),bounds=rangeBounds(range,today());
+  const every=sorted(),bounds=rangeBounds(range,chartAnchor||today());
+  $('chartTitle').textContent=periodLabel(range,bounds);
+  // Nothing to page through in "All"; stop at the first entry and at the current period.
+  $('chartPrev').disabled=!bounds||!every.length||every[0].date>=bounds.from;
+  $('chartNext').disabled=!bounds||!chartAnchor;
   const e=bounds?every.filter(x=>x.date>=bounds.from&&x.date<=bounds.to):every;
   // Match the drawing to the element's real width so text and dots are never stretched.
   const NS='http://www.w3.org/2000/svg',W=Math.max(svg.clientWidth,280),H=280,pl=46,pt=14,pb=28;
@@ -559,7 +583,11 @@ $('goal').onchange=e=>{const v=parseFloat(e.target.value);state.goal=v>0?fromUni
 $('allWeeks').onclick=()=>{showAllWeeks=!showAllWeeks;saveView();renderWeeks()};
 window.addEventListener('resize',()=>{renderStats();renderChart()});
 $('range').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=b.dataset.r;
-  markRange();saveView();renderChart()};
+  chartAnchor=null;markRange();saveView();renderChart()};
+function showPeriod(anchor){chartAnchor=anchor;chartPicked=null;saveView();renderChart()}
+$('chartPrev').onclick=()=>showPeriod(shiftPeriod(range,chartAnchor,-1,today()));
+$('chartNext').onclick=()=>showPeriod(shiftPeriod(range,chartAnchor,1,today()));
+$('chartTitle').onclick=()=>showPeriod(null);
 
 $('exp').onclick=()=>{
   const a=document.createElement('a');
