@@ -124,7 +124,13 @@
           <button type="button" id="wPlus" aria-label="Weight up 0.05">+</button>
         </div>
       </div>
-      <label>Body fat % (optional)<input id="fat" type="number" step="0.01" min="1" max="80" style="width:120px"></label>
+      <div class="field"><label for="fat">Body fat % (optional)</label>
+        <div class="stepper">
+          <button type="button" id="fMinus" aria-label="Body fat down 0.1">−</button>
+          <input id="fat" type="number" step="0.01" min="1" max="80" style="width:100px">
+          <button type="button" id="fPlus" aria-label="Body fat up 0.1">+</button>
+        </div>
+      </div>
       <label style="flex:1;min-width:140px">Note (optional)<input id="note" type="text" maxlength="120"></label>
       <button class="primary" type="submit">Save entry</button>
     </form>
@@ -313,6 +319,13 @@ function shiftPeriod(range,anchor,step,today){
   if(range==='day')return moved>=today?null:moved;
   return rangeBounds(range,moved).from>=rangeBounds(range,today).from?null:moved;
 }
+// Which dates to write under the chart: every day when they fit, otherwise every few days.
+function dayTicks(from,to,room){
+  const days=Math.round((new Date(to+'T00:00:00Z')-new Date(from+'T00:00:00Z'))/86400000)+1;
+  const each=days>1?room/(days-1):room,rotate=each<46,step=rotate?Math.ceil(14/each):1,dates=[];
+  for(let i=0;i<days;i+=step)dates.push(addDays(from,i));
+  return {dates,rotate,long:each>=80};
+}
 function periodLabel(range,bounds){
   if(!bounds)return 'All entries';
   if(range==='year')return bounds.from.slice(0,4);
@@ -476,7 +489,7 @@ function renderChart(){
   $('chartNext').disabled=!bounds||!chartAnchor;
   const e=bounds?every.filter(x=>x.date>=bounds.from&&x.date<=bounds.to):every;
   // Match the drawing to the element's real width so text and dots are never stretched.
-  const NS='http://www.w3.org/2000/svg',W=Math.max(svg.clientWidth,280),H=280,pl=46,pt=14,pb=28;
+  const NS='http://www.w3.org/2000/svg',W=Math.max(svg.clientWidth,280),H=280,pl=46,pt=14;
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
   const mk=(t,a,txt)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(txt!=null)n.textContent=txt;svg.appendChild(n);return n};
   if(!e.length){mk('text',{x:W/2,y:H/2,'text-anchor':'middle',fill:'#8d95a8','font-size':14},'No data in this period');return}
@@ -484,6 +497,8 @@ function renderChart(){
   const {from,to}=bounds||{from:e[0].date,to:e[e.length-1].date};
   const fats=(window.fatSeries?.()||[]).filter(f=>f.date>=from&&f.date<=to);
   const pr=fats.length?50:14;
+  // A date under every day; sideways when the days are too close together for flat text.
+  const ticks=dayTicks(from,to,W-pl-pr),pb=ticks.rotate?44:28;
   const weeks=weeklyAverages(state.entries).filter(w=>w.end>=from&&w.start<=to);
   // Averaged over the full history, so a short period still includes the entries before it.
   const ma=e.map(x=>[x.date,toUnit(averageAt(every,every.indexOf(x)))]);
@@ -496,8 +511,13 @@ function renderChart(){
   for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);
     mk('line',{x1:pl,x2:W-pr,y1:y,y2:y,stroke:'#8d95a833'});
     mk('text',{x:pl-6,y:y+4,'text-anchor':'end',fill:'#8d95a8','font-size':11},v.toFixed(2))}
-  mk('text',{x:pl,y:H-8,fill:'#8d95a8','font-size':11},showDate(from));
-  mk('text',{x:W-pr,y:H-8,'text-anchor':'end',fill:'#8d95a8','font-size':11},showDate(to));
+  const half=ticks.long?34:17;
+  ticks.dates.forEach(date=>{
+    const x=X(date),text=ticks.long?showDate(date):showDate(date).slice(0,5);
+    mk('line',{x1:x,x2:x,y1:H-pb,y2:H-pb+4,stroke:'#8d95a8'});
+    if(ticks.rotate)mk('text',{x:x+4,y:H-pb+8,'text-anchor':'end',transform:'rotate(-90 '+(x+4)+' '+(H-pb+8)+')',fill:'#8d95a8','font-size':11},text);
+    else mk('text',{x:Math.min(Math.max(x,half+2),W-half-2),y:H-pb+17,'text-anchor':'middle',fill:'#8d95a8','font-size':11},text);
+  });
   if(state.goal!=null){const y=Y(toUnit(state.goal));
     mk('line',{x1:pl,x2:W-pr,y1:y,y2:y,stroke:'#1a9d63','stroke-dasharray':'6 4'});
     mk('text',{x:W-pr,y:y-4,'text-anchor':'end',fill:'#1a9d63','font-size':11},'goal')}

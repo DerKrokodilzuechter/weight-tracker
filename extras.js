@@ -7,6 +7,7 @@ const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
 const MEASURES=[['waist','Waist (cm)',300],['chest','Chest (cm)',300],['hips','Hips (cm)',300],['fat','Body fat (%)',80]];
 const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/86400000);
 const stepWeight=(value,delta)=>Math.min(1000,Math.max(1,Number((value+delta).toFixed(2))));
+const FAT_STEP=0.1,stepFat=(value,delta)=>Math.min(80,Math.max(1,Number((value+delta).toFixed(2))));
 function backupDue(lastBackup,snoozeUntil,today,hasData){
   if(!hasData||(snoozeUntil&&today<snoozeUntil))return false;
   return !lastBackup||addDays(lastBackup,BACKUP_EVERY_DAYS)<=today;
@@ -281,6 +282,14 @@ function chartDetail(box,date){
 
 /* ---- body fat with the weigh-in ---- */
 const fatOn=date=>extra.measurements.find(m=>m.date===date)?.fat??null;
+// An empty box starts from the latest reading, shown as its hint.
+function nudgeFat(delta){
+  const box=$('fat'),start=parseFloat(box.value)>0?parseFloat(box.value):latestFat(extra.measurements)?.fat;
+  if(!(start>0))return;
+  box.value=stepFat(start,delta).toFixed(2);
+}
+$('fMinus').onclick=()=>nudgeFat(-FAT_STEP);
+$('fPlus').onclick=()=>nudgeFat(FAT_STEP);
 function showFatHint(){const last=latestFat(extra.measurements);$('fat').placeholder=last?last.fat.toFixed(2):''}
 // Runs after the main script has saved the weight.
 $('form').addEventListener('submit',()=>{
