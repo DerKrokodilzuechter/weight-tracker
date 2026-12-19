@@ -124,7 +124,7 @@
   #scroller{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;bottom:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   #scroller::-webkit-scrollbar{display:none}
   /* iOS fades the first ~20pt under the clock; the header starts below that (--top) */
-  :root{--top:30px}
+  :root{--top:25px}
   .wrap{padding-top:var(--top);padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   .wrap{position:relative}
   /* round pen button in the top right corner opens the card editor */
@@ -412,7 +412,7 @@
 </nav>
 
 <script>
-const APP_VERSION='2.5.4';
+const APP_VERSION='2.5.5';
 function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
 // Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
 window.addEventListener('load',()=>{
@@ -961,7 +961,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js?v=2.5.4"></script>
-<script src="extras.js?v=2.5.4"></script>
+<script src="scale.js?v=2.5.5"></script>
+<script src="extras.js?v=2.5.5"></script>
 </body>
 </html>
