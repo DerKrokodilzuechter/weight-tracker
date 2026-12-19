@@ -119,12 +119,15 @@
   }
   html{-webkit-text-size-adjust:100%}
   body{-webkit-tap-highlight-color:transparent}
-  .wrap{padding-top:calc(20px + env(safe-area-inset-top,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  /* Only this box scrolls, and it starts below the status bar, so iOS has nothing under the clock to blur. */
+  html,body{height:100%;overflow:hidden}
+  #scroller{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;bottom:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+  .wrap{padding-top:20px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   .wrap{position:relative}
   /* round pen button in the top right corner opens the card editor */
-  .penbtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:11;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--text)}
+  .penbtn{position:absolute;top:14px;right:max(12px,env(safe-area-inset-right,0px));z-index:11;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--text)}
   /* version of the loaded app, left of the pen button (the pen sits at the same place on every page) */
-  .topright{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(max(12px,env(safe-area-inset-right,0px)) + 56px);height:48px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px}
+  .topright{position:absolute;top:14px;right:calc(max(12px,env(safe-area-inset-right,0px)) + 56px);height:48px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px}
   .streakpill{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border-radius:15px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:700;white-space:nowrap}
   .streakpill svg{width:16px;height:16px;fill:#ff7a1a;stroke:#ff7a1a;stroke-width:1.2;stroke-linejoin:round}
   .streakpill.zero svg{fill:var(--muted);stroke:var(--muted)}
@@ -166,7 +169,7 @@
   td.note{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* phones */
   @media(max-width:600px){
-    .wrap{padding-top:calc(14px + env(safe-area-inset-top,0px));padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+    .wrap{padding-top:14px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
     h1{font-size:20px}
     .card{padding:12px 14px}
     .stats{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -188,6 +191,7 @@
 </style>
 </head>
 <body>
+<div id="scroller">
 <div class="wrap">
   <button type="button" class="penbtn" id="editGrid" aria-label="Edit cards" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg></button>
   <div class="topright">
@@ -358,6 +362,7 @@
   <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. The backup is a CSV file with weigh-ins, body fat and measurements. Goals, height and scale data are not in it; the scale file can be uploaded again.</p>
   </div>
 </div>
+</div>
 
 <div class="sheet" id="gridSheet" aria-label="Edit cards"></div>
 
@@ -404,7 +409,7 @@
 </nav>
 
 <script>
-const APP_VERSION='2.5.1';
+const APP_VERSION='2.5.2';
 function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
 // Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
 window.addEventListener('load',()=>{
@@ -628,7 +633,7 @@ function showTab(next){
   if(next!=='home')window.setEditing?.(false);
   // The chart and the small weekly chart cannot measure their width while their page is hidden.
   if(next==='home'){renderStats();renderChart()}
-  window.scrollTo(0,0);
+  $('scroller').scrollTo(0,0);
 }
 $('tabbar').onclick=event=>{const b=event.target.closest('button');if(b)showTab(b.dataset.tab)};
 function markRange(){[...$('range').children].forEach(b=>b.classList.toggle('on',b.dataset.r===range))}
@@ -953,7 +958,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js?v=2.5.1"></script>
-<script src="extras.js?v=2.5.1"></script>
+<script src="scale.js?v=2.5.2"></script>
+<script src="extras.js?v=2.5.2"></script>
 </body>
 </html>
