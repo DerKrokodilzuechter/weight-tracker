@@ -1,7 +1,7 @@
 // Extra features: backup reminder, quick weigh-in, calendar editing, forecast,
 // monthly summary, streaks, BMI and body measurements.
 // Loaded after the main script in index.html and uses its helpers.
-const EXTRAS_VERSION='2.5.2'; // index.html compares this, so a mix of old and new files is noticed
+const EXTRAS_VERSION='2.5.4'; // index.html compares this, so a mix of old and new files is noticed
 
 // <logic>
 const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
