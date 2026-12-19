@@ -3,21 +3,29 @@
 <head>
 <meta charset="utf-8">
 <title>Weight Tracker</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Weight">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
-  :root{--bg:#f4f6f9;--card:#fff;--text:#1d2433;--muted:#6b7385;--accent:#2f6fed;--good:#1a9d63;--bad:#d9534f;--line:#e3e7ee;--fat:#b88a00}
-  @media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b202b;--text:#e8ebf2;--muted:#8d95a8;--accent:#5b8dff;--good:#3ccf8e;--bad:#ff7b76;--line:#2a3140;--fat:#ffd60a}}
+  /* dark only: near-black surfaces with fin's strong red as the accent */
+  :root{color-scheme:dark;--bg:#0b0b0d;--card:#18181b;--text:#f5f5f7;--muted:#9b9ba5;--accent:#e5262d;--accent-2:#b3121c;--good:#3ccf6e;--bad:#ff6b6b;--line:#2b2b31;--fat:#ffd60a}
   *{box-sizing:border-box}
-  body{margin:0;font:15px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+  body{margin:0;font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;background:var(--bg);color:var(--text)}
+  /* titles: heavy, slanted capitals like fin's headlines */
+  h1,h2{font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:-.01em}
+  h1 span{color:var(--accent)}
   .wrap{max-width:980px;margin:0 auto;padding:20px}
   h1{font-size:22px;margin:0 0 16px}
   .grid{display:grid;gap:14px}
   .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
   .stat .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
   .stat .v{font-size:26px;font-weight:600;margin-top:2px}
   .stat .s{font-size:12px;color:var(--muted)}
@@ -28,10 +36,10 @@
   .good{color:var(--good)}.bad{color:var(--bad)}
   form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
   label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
-  input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+  input,select,button{font:inherit;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
   input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
   button{cursor:pointer}
-  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  button.primary{background:linear-gradient(180deg,var(--accent),var(--accent-2));color:#fff;border-color:var(--accent-2);font-weight:700}
   button.ghost{background:transparent}
   button.del{padding:2px 8px;color:var(--bad);background:transparent;border:none;font-size:16px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
@@ -44,7 +52,7 @@
   td.n{font-variant-numeric:tabular-nums}
   .empty{color:var(--muted);text-align:center;padding:30px}
   .range button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-  h2{font-size:15px;margin:0 0 10px}
+  h2{font-size:14px;margin:0 0 10px}
   .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
   .legend i{display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid}
   #msg{color:var(--muted);font-size:13px;min-height:18px;margin-top:6px}
@@ -82,18 +90,50 @@
     button{min-width:48px;touch-action:manipulation}
     button.del{font-size:20px}
   }
+  html{-webkit-text-size-adjust:100%}
+  body{-webkit-tap-highlight-color:transparent}
+  .wrap{padding-top:calc(20px + env(safe-area-inset-top,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  /* three pages, switched with the bar at the bottom */
+  .tab>:first-child{margin-top:0!important}
+  .settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;max-width:460px}
+  .settings input,.settings select{width:100%}
+  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;gap:6px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+  .tabbar button{flex:1;max-width:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:6px 4px;min-height:52px}
+  .tabbar .ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar button.on{color:var(--accent)}
+  .sub{display:block;font-size:12px;color:var(--muted)}
+  td.note{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* phones */
+  @media(max-width:600px){
+    .wrap{padding-top:calc(14px + env(safe-area-inset-top,0px));padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+    h1{font-size:20px}
+    .card{padding:12px 14px}
+    .stats{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .stat .v{font-size:22px}
+    #form{gap:12px}
+    #form>*{flex:1 1 100%}
+    .stepper input{flex:1;min-width:0;width:auto!important}
+    #form input[type=date]{width:100%}
+    .range{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+    .range button{min-width:0;padding-left:2px;padding-right:2px}
+    #bodyForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    #bodyForm input{width:100%!important}
+    #bodyForm>button,#bodyForm>label:first-child{grid-column:1/-1}
+    th,td{padding:8px 4px;font-size:13px}
+    td.note{max-width:84px}
+    .daygrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #chart{height:260px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="row"><div><h1 style="margin:0">⚖️ Weight Tracker</h1><div id="clock" style="color:var(--muted);font-size:13px;margin-bottom:12px"></div></div>
-    <div class="row" style="gap:8px">
-      <select id="unit" title="Units"><option value="kg">kg</option><option value="lb">lb</option></select>
-      <label style="flex-direction:row;align-items:center;gap:6px">Goal
-        <input id="goal" type="number" step="0.01" style="width:80px" placeholder="—"></label>
-      <label style="flex-direction:row;align-items:center;gap:6px">Fat goal %
-        <input id="fatGoal" type="number" step="0.01" min="1" max="80" style="width:80px" placeholder="—"></label>
-    </div>
+  <h1 style="margin:0">Weight <span>Tracker</span></h1>
+  <div id="clock" style="color:var(--muted);font-size:13px;margin:2px 0 12px"></div>
+  <div class="settings">
+    <label>Unit<select id="unit" title="Units"><option value="kg">kg</option><option value="lb">lb</option></select></label>
+    <label>Goal<input id="goal" type="number" step="0.01" placeholder="—"></label>
+    <label>Fat goal %<input id="fatGoal" type="number" step="0.01" min="1" max="80" placeholder="—"></label>
   </div>
 
   <div class="card row" id="backupBar" hidden>
@@ -101,6 +141,7 @@
     <div class="row" style="gap:8px"><button class="ghost" id="backupLater">Later</button><button class="primary" id="backupNow">Back up now</button></div>
   </div>
 
+  <div class="tab" data-tab="home">
   <section class="card" id="calendar" aria-label="Calendar" style="margin-bottom:14px">
     <div class="calhead">
       <button class="ghost" id="calPrev" aria-label="Previous">‹</button>
@@ -126,9 +167,9 @@
       </div>
       <div class="field"><label for="fat">Body fat % (optional)</label>
         <div class="stepper">
-          <button type="button" id="fMinus" aria-label="Body fat down 0.1">−</button>
+          <button type="button" id="fMinus" aria-label="Body fat down 0.05">−</button>
           <input id="fat" type="number" step="0.01" min="1" max="80" style="width:100px">
-          <button type="button" id="fPlus" aria-label="Body fat up 0.1">+</button>
+          <button type="button" id="fPlus" aria-label="Body fat up 0.05">+</button>
         </div>
       </div>
       <label style="flex:1;min-width:140px">Note (optional)<input id="note" type="text" maxlength="120"></label>
@@ -164,27 +205,21 @@
     <div id="chartDetail" role="status" style="margin-top:10px"></div>
   </div>
 
-  <div class="card" style="margin-top:14px">
-    <div class="row" style="margin-bottom:8px">
-      <h2 style="margin:0">Weekly averages (Monday–Sunday)</h2>
-      <button class="ghost" id="allWeeks" hidden></button>
-    </div>
-    <div id="weeks"></div>
   </div>
 
-  <div class="card" style="margin-top:14px">
-    <h2>Monthly summary</h2>
-    <div class="scroll" id="months"></div>
-  </div>
-
+  <div class="tab" data-tab="history" hidden>
   <div class="card" style="margin-top:14px">
     <div class="row" style="margin-bottom:8px">
-      <h2 style="margin:0">Scale data</h2>
-      <button class="ghost" id="impScale" style="margin-left:auto">Upload Excel from scale</button>
-      <input type="file" id="scaleFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <h2 style="margin:0">History</h2>
+      <div class="row" style="gap:6px">
+        <button class="ghost" id="exp">Export CSV</button>
+        <button class="ghost" id="imp">Import CSV</button>
+        <button class="ghost" id="impH" title="Import body weight from an Apple Health export.xml">Import Apple Health</button>
+        <input type="file" id="fileH" accept=".xml,text/xml" hidden>
+        <input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values" hidden>
+      </div>
     </div>
-    <p id="scaleMsg" role="status"></p>
-    <div class="scroll" id="scaleData"></div>
+    <div id="hist"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -205,19 +240,36 @@
     <div class="scroll" id="measures"></div>
   </div>
 
+  </div>
+
+  <div class="tab" data-tab="data" hidden>
   <div class="card" style="margin-top:14px">
     <div class="row" style="margin-bottom:8px">
-      <h2 style="margin:0">History</h2>
-      <div class="row" style="gap:6px">
-        <button class="ghost" id="exp">Export CSV</button>
-        <button class="ghost" id="imp">Import CSV</button>
-        <button class="ghost" id="impH" title="Import body weight from an Apple Health export.xml">Import Apple Health</button>
-        <input type="file" id="fileH" accept=".xml,text/xml" hidden>
-        <input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values" hidden>
-      </div>
+      <h2 style="margin:0">Weekly averages (Monday–Sunday)</h2>
+      <button class="ghost" id="allWeeks" hidden></button>
     </div>
-    <div id="hist"></div>
+    <div id="weeks"></div>
   </div>
+
+
+  <div class="card" style="margin-top:14px">
+    <h2>Monthly summary</h2>
+    <div class="scroll" id="months"></div>
+  </div>
+
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Scale data</h2>
+      <button class="ghost" id="impScale" style="margin-left:auto">Upload Excel from scale</button>
+      <input type="file" id="scaleFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    </div>
+    <p id="scaleMsg" role="status"></p>
+    <div class="scroll" id="scaleData"></div>
+  </div>
+
+  </div>
+
   <div class="card row" style="margin-top:14px">
     <div><h2 style="margin:0">Backup</h2><div id="backupInfo" style="color:var(--muted);font-size:13px"></div></div>
     <div class="row" style="gap:8px"><button class="ghost" id="restore">Restore backup</button><button class="primary" id="fullBackup">Full backup</button>
@@ -226,10 +278,16 @@
   <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. Full backup saves everything to one file.</p>
 </div>
 
+<nav class="tabbar" id="tabbar" aria-label="Sections">
+  <button type="button" data-tab="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
+  <button type="button" data-tab="history"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>History</button>
+  <button type="button" data-tab="data"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Data</button>
+</nav>
+
 <script>
 const KEY='weighttracker.v1';
 let state={unit:'kg',goal:null,entries:[]}; // entries store kg internally
-let range='all',showAllWeeks=false;
+let range='all',showAllWeeks=false,activeTab='home';
 const WEEKS_SHOWN=8,WEEK_COLOR='#e5252a';
 const $=id=>document.getElementById(id);
 const LB=2.2046226218;
@@ -260,18 +318,21 @@ function weekAgoEntry(sortedEntries){
   const last=sortedEntries[sortedEntries.length-1].date,newest=addDays(last,-7),oldest=addDays(last,-14);
   return sortedEntries.filter(x=>x.date<=newest&&x.date>=oldest).pop()||null;
 }
-function toCsv(entries){
+// fatByDate: body fat in percent for the days that have a reading.
+function toCsv(entries,fatByDate={}){
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  return ['date,weight_kg,note,time',...entries.map(x=>x.date+','+x.kg.toFixed(2)+','+q(x.note||'')+','+(x.time||''))].join('\n');
+  const fat=date=>fatByDate[date]==null?'':fatByDate[date].toFixed(2);
+  return ['date,weight_kg,note,time,body_fat_pct',...entries.map(x=>x.date+','+x.kg.toFixed(2)+','+q(x.note||'')+','+(x.time||'')+','+fat(x.date))].join('\n');
 }
 function parseCsvRow(line){
-  const m=line.match(/^(\d{4}-\d{2}-\d{2}),(\d+(?:\.\d+)?|\.\d+)(?:,("(?:[^"]|"")*"|.*?))?(?:,(\d{2}:\d{2})?)?$/);
+  const m=line.match(/^(\d{4}-\d{2}-\d{2}),(\d+(?:\.\d+)?|\.\d+)(?:,("(?:[^"]|"")*"|.*?))?(?:,(\d{2}:\d{2})?)?(?:,(\d+(?:\.\d+)?)?)?$/);
   if(!m||!isRealDate(m[1]))return null;
   const kg=parseFloat(m[2]);
   if(!(kg>=1&&kg<=1000))return null;
   let note=m[3]||'';
   if(/^".*"$/.test(note))note=note.slice(1,-1).replace(/""/g,'"');
-  return {date:m[1],kg,note,time:m[4]||''};
+  const fat=parseFloat(m[5]);
+  return {date:m[1],kg,note,time:m[4]||'',fat:fat>0&&fat<=80?fat:null};
 }
 // from = weight when the goal was set; it decides whether the goal is a loss or a gain.
 function goalStatus(cur,goal,from){
@@ -288,6 +349,7 @@ function monthWeeks(date){
     weeks.push([0,1,2,3,4,5,6].map(i=>addDays(start,i)));
   return weeks;
 }
+const TABS=['home','history','data'];
 // How the screen was left: only accept values the app can actually show.
 // Average of the entry at i and up to six before it.
 function averageAt(ordered,i){
@@ -300,7 +362,8 @@ function restoreView(raw){
   try{v=JSON.parse(raw)||{}}catch(e){/* damaged settings: use the defaults */}
   const date=d=>typeof d==='string'&&isRealDate(d)?d:null;
   return {range:['day','week','month','year'].includes(v.range)?v.range:'all',showAllWeeks:v.showAllWeeks===true,
-    calOpen:v.calOpen===true,calPicked:date(v.calPicked),calAnchor:date(v.calAnchor),chartAnchor:date(v.chartAnchor)};
+    calOpen:v.calOpen===true,calPicked:date(v.calPicked),calAnchor:date(v.calAnchor),chartAnchor:date(v.chartAnchor),
+    tab:TABS.includes(v.tab)?v.tab:TABS[0]};
 }
 // Difference between two weights as displayed (two decimals), so it always adds up on screen.
 const shownChange=(a,b)=>Number((Number(a.toFixed(2))-Number(b.toFixed(2))).toFixed(2));
@@ -379,17 +442,32 @@ const VIEW_KEY='weighttracker.view.v1';
 function saveView(){
   // A calendar left on the current week is not pinned, so it keeps following today.
   const anchor=mondayOf(calAnchor)===mondayOf(today())?null:calAnchor;
-  try{localStorage.setItem(VIEW_KEY,JSON.stringify({range,showAllWeeks,calOpen,calPicked,calAnchor:anchor,chartAnchor}))}
+  try{localStorage.setItem(VIEW_KEY,JSON.stringify({range,showAllWeeks,calOpen,calPicked,calAnchor:anchor,chartAnchor,tab:activeTab}))}
   catch(e){say('Could not remember the view (storage unavailable).')}
 }
 function loadView(){
   let raw=null;
   try{raw=localStorage.getItem(VIEW_KEY)}catch(e){say('Could not read the saved view (storage unavailable).')}
   const v=restoreView(raw);
-  ({range,showAllWeeks,calOpen,calPicked,chartAnchor}=v);
+  ({range,showAllWeeks,calOpen,calPicked,chartAnchor,tab:activeTab}=v);
   calAnchor=v.calAnchor||today();
-  markRange();
+  markRange();markTab();
 }
+function markTab(){
+  document.querySelectorAll('.tab').forEach(page=>{page.hidden=page.dataset.tab!==activeTab});
+  document.querySelectorAll('#tabbar button').forEach(b=>{
+    const on=b.dataset.tab===activeTab;
+    b.classList.toggle('on',on);
+    if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  });
+}
+function showTab(next){
+  activeTab=next;markTab();saveView();
+  // The chart and the small weekly chart cannot measure their width while their page is hidden.
+  if(next==='home'){renderStats();renderChart()}
+  window.scrollTo(0,0);
+}
+$('tabbar').onclick=event=>{const b=event.target.closest('button');if(b)showTab(b.dataset.tab)};
 function markRange(){[...$('range').children].forEach(b=>b.classList.toggle('on',b.dataset.r===range))}
 
 // Only toggles classes, so the weeks can animate open and closed.
@@ -572,21 +650,30 @@ function renderWeeks(){
   t.appendChild(b);box.innerHTML='';box.appendChild(t);
 }
 
+// Every day with a weight or a body fat reading, newest first.
 function renderHist(){
-  const e=sorted().reverse(),h=$('hist');
-  if(!e.length){h.innerHTML='<div class="empty">No entries yet.</div>';return}
+  const e=sorted().reverse(),h=$('hist'),fats=window.fatByDate?.()||{};
+  const weights=new Map(e.map((x,i)=>[x.date,{x,prev:e[i+1]}]));
+  const dates=[...new Set([...e.map(x=>x.date),...Object.keys(fats)])].sort().reverse();
+  if(!dates.length){h.innerHTML='<div class="empty">No entries yet.</div>';return}
   const t=document.createElement('table');
-  t.innerHTML='<thead><tr><th>Date</th><th>Weight</th><th>Change</th><th>Note</th><th></th></tr></thead>';
+  t.innerHTML='<thead><tr><th>Date</th><th>Weight</th><th>Change</th><th>Body fat</th><th>Note</th><th></th></tr></thead>';
   const b=document.createElement('tbody');
-  e.forEach((x,i)=>{const prev=e[i+1];const tr=document.createElement('tr');
+  dates.forEach(date=>{const {x,prev}=weights.get(date)||{},tr=document.createElement('tr');
     const cell=(txt,cls)=>{const td=document.createElement('td');td.textContent=txt;if(cls)td.className=cls;tr.appendChild(td);return td};
-    cell(showDate(x.date)+(x.time?'  '+x.time:''));cell(fmt(x.kg)+' '+state.unit,'n');
-    if(prev){const d=diff(x.kg,prev.kg);cell(signed(d),'n '+trendClass(d,isGain()))}else cell('—','n');
-    cell(x.note||'');
-    const td=document.createElement('td');const bt=document.createElement('button');bt.className='del';bt.textContent='✕';bt.title='Delete';
-    bt.onclick=()=>{if(bt.dataset.s){state.entries=state.entries.filter(y=>y.id!==x.id);save();render()}else{bt.dataset.s=1;bt.textContent='Sure?';setTimeout(()=>{bt.dataset.s='';bt.textContent='✕'},2500)}};
-    td.appendChild(bt);tr.appendChild(td);b.appendChild(tr)});
-  t.appendChild(b);h.innerHTML='';h.appendChild(t);
+    const when=cell(showDate(date));
+    if(x?.time){const sub=document.createElement('span');sub.className='sub';sub.textContent=x.time;when.appendChild(sub)}
+    cell(x?fmt(x.kg)+' '+state.unit:'—','n');
+    if(x&&prev){const d=diff(x.kg,prev.kg);cell(signed(d),'n '+trendClass(d,isGain()))}else cell('—','n');
+    cell(fats[date]==null?'—':fats[date].toFixed(2)+' %','n');
+    const note=cell(x?.note||'','note');note.title=x?.note||'';
+    const td=document.createElement('td');
+    if(x){const bt=document.createElement('button');bt.className='del';bt.textContent='✕';bt.title='Delete';
+      bt.onclick=()=>{if(bt.dataset.s){state.entries=state.entries.filter(y=>y.id!==x.id);save();render()}else{bt.dataset.s=1;bt.textContent='Sure?';setTimeout(()=>{bt.dataset.s='';bt.textContent='✕'},2500)}};
+      td.appendChild(bt)}
+    tr.appendChild(td);b.appendChild(tr)});
+  t.appendChild(b);h.innerHTML='';
+  const wrap=document.createElement('div');wrap.className='scroll';wrap.appendChild(t);h.appendChild(wrap);
 }
 
 $('form').onsubmit=ev=>{
@@ -616,7 +703,7 @@ $('chartTitle').onclick=()=>showPeriod(null);
 
 $('exp').onclick=()=>{
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([toCsv(sorted())],{type:'text/csv'}));
+  a.href=URL.createObjectURL(new Blob([toCsv(sorted(),window.fatByDate?.())],{type:'text/csv'}));
   a.download='weight-'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();
 };
 $('imp').onclick=()=>$('file').click();
@@ -625,13 +712,13 @@ $('file').onchange=async e=>{
   const lines=(await f.text()).replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
   const body=lines.slice(/^date/i.test(lines[0])?1:0);
   const rows=body.map(parseCsvRow).filter(Boolean);
-  for(const r of rows){
+  for(const {fat,...r} of rows){
     const ex=state.entries.find(x=>x.date===r.date);
     const entry={...r,id:ex?ex.id:Date.now()+Math.random(),time:r.time||ex?.time||''};
     state.entries=ex?state.entries.map(x=>x===ex?entry:x):[...state.entries,entry];
   }
-  const bad=body.length-rows.length;
-  save();render();say('Imported '+rows.length+' entries (CSV weights are in kg).'+(bad?' Skipped '+bad+' invalid rows.':''));e.target.value='';
+  const bad=body.length-rows.length,fatDays=window.importCsvFat?.(rows)||0;
+  save();render();say('Imported '+rows.length+' entries (CSV weights are in kg)'+(fatDays?' and body fat for '+fatDays+' days':'')+'.'+(bad?' Skipped '+bad+' invalid rows.':''));e.target.value='';
 };
 
 const nowTime=()=>new Date().toTimeString().slice(0,5);

@@ -7,7 +7,7 @@ const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
 const MEASURES=[['waist','Waist (cm)',300],['chest','Chest (cm)',300],['hips','Hips (cm)',300],['fat','Body fat (%)',80]];
 const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/86400000);
 const stepWeight=(value,delta)=>Math.min(1000,Math.max(1,Number((value+delta).toFixed(2))));
-const FAT_STEP=0.1,stepFat=(value,delta)=>Math.min(80,Math.max(1,Number((value+delta).toFixed(2))));
+const FAT_STEP=0.05,stepFat=(value,delta)=>Math.min(80,Math.max(1,Number((value+delta).toFixed(2))));
 function backupDue(lastBackup,snoozeUntil,today,hasData){
   if(!hasData||(snoozeUntil&&today<snoozeUntil))return false;
   return !lastBackup||addDays(lastBackup,BACKUP_EVERY_DAYS)<=today;
@@ -300,6 +300,14 @@ $('form').addEventListener('submit',()=>{
   updateExtra({measurements:mergeByDate(extra.measurements,[reading])});
   $('fat').value='';render();
 });
+// Body fat by day for the CSV export.
+function fatByDate(){return Object.fromEntries(extra.measurements.filter(m=>m.fat!=null).map(m=>[m.date,m.fat]))}
+// Body fat from a CSV file; days that already have a reading keep it.
+function importCsvFat(rows){
+  const result=addFat(extra.measurements,Object.fromEntries(rows.filter(r=>r.fat!=null).map(r=>[r.date,r.fat])));
+  if(result.added)updateExtra({measurements:result.list});
+  return result.added;
+}
 function importFat(readings){
   const result=addFat(extra.measurements,Object.fromEntries(Object.entries(readings).map(([date,r])=>[date,healthFat(r.value)])));
   updateExtra({measurements:result.list});render();
