@@ -122,13 +122,13 @@
   .wrap{padding-top:calc(20px + env(safe-area-inset-top,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   .wrap{position:relative}
   /* round pen button in the top right corner opens the card editor */
-  .penbtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:11;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:var(--text);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .penbtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:11;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--text)}
   /* version of the loaded app, left of the pen button (the pen sits at the same place on every page) */
   .topright{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(max(12px,env(safe-area-inset-right,0px)) + 56px);height:48px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px}
-  .streakpill{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border-radius:15px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);font-size:13px;font-weight:700;white-space:nowrap}
+  .streakpill{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border-radius:15px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:700;white-space:nowrap}
   .streakpill svg{width:16px;height:16px;fill:#ff7a1a;stroke:#ff7a1a;stroke-width:1.2;stroke-linejoin:round}
   .streakpill.zero svg{fill:var(--muted);stroke:var(--muted)}
-  .verlabel{font-size:10px;line-height:1;color:var(--muted);white-space:nowrap}
+  .verlabel{font-size:11px;line-height:1;color:var(--muted);white-space:nowrap;padding-right:4px}
   .verlabel.old{color:var(--bad);font-weight:700}
   .penbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .penbtn.on{background:var(--accent);border-color:var(--accent-2);color:#fff}
@@ -326,6 +326,15 @@
     <div class="scroll" id="measures"></div>
   </div>
 
+  <div class="card" style="margin-top:14px">
+    <h2>Reminder link</h2>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">This link opens the weigh-in window right away. Use it in an iPhone Shortcut for a lock screen icon, or in a daily reminder.</p>
+    <div class="row" style="gap:8px;flex-wrap:nowrap">
+      <input id="weighLink" type="text" readonly style="flex:1;min-width:0" aria-label="Weigh-in link">
+      <button type="button" class="ghost" id="copyLink">Copy</button>
+    </div>
+  </div>
+
   <div class="card row" style="margin-top:14px">
     <div><h2 style="margin:0">Backup</h2><div id="backupInfo" style="color:var(--muted);font-size:13px"></div></div>
     <div class="row" style="gap:8px"><button class="ghost" id="restore">Restore backup</button><button class="primary" id="fullBackup">Full backup</button>
@@ -395,7 +404,7 @@
 </nav>
 
 <script>
-const APP_VERSION='2.4.0';
+const APP_VERSION='2.5.0';
 function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
 // Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
 window.addEventListener('load',()=>{
@@ -944,7 +953,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js?v=2.4.0"></script>
-<script src="extras.js?v=2.4.0"></script>
+<script src="scale.js?v=2.5.0"></script>
+<script src="extras.js?v=2.5.0"></script>
 </body>
 </html>

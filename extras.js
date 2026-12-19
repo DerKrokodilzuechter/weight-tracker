@@ -1,7 +1,7 @@
 // Extra features: backup reminder, quick weigh-in, calendar editing, forecast,
 // monthly summary, streaks, BMI and body measurements.
 // Loaded after the main script in index.html and uses its helpers.
-const EXTRAS_VERSION='2.4.0'; // index.html compares this, so a mix of old and new files is noticed
+const EXTRAS_VERSION='2.5.0'; // index.html compares this, so a mix of old and new files is noticed
 
 // <logic>
 const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
@@ -300,6 +300,14 @@ $('weighClose').onclick=dismissWeigh;
 $('weighModal').addEventListener('click',event=>{if(event.target===$('weighModal'))dismissWeigh()});
 $('form').addEventListener('submit',closeWeigh);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){dismissWeigh();setFab(false)}});
+
+/* ---- a link that opens the weigh-in window (for a Shortcut, reminder or lock screen icon) ---- */
+$('weighLink').value=location.origin+location.pathname+'?weigh=1';
+$('copyLink').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('weighLink').value);say('Link copied.')}
+  catch(err){$('weighLink').select();say('Press and hold the link to copy it.')}
+};
+if(new URLSearchParams(location.search).has('weigh'))openWeigh();
 
 /* ---- quick weigh-in ---- */
 function prefillWeight(){
