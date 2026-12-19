@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#0b0b0d">
 <meta name="color-scheme" content="dark">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -404,7 +404,7 @@
 </nav>
 
 <script>
-const APP_VERSION='2.5.0';
+const APP_VERSION='2.5.1';
 function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
 // Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
 window.addEventListener('load',()=>{
@@ -953,7 +953,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js?v=2.5.0"></script>
-<script src="extras.js?v=2.5.0"></script>
+<script src="scale.js?v=2.5.1"></script>
+<script src="extras.js?v=2.5.1"></script>
 </body>
 </html>
