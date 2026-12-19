@@ -1,7 +1,7 @@
 // Extra features: backup reminder, quick weigh-in, calendar editing, forecast,
 // monthly summary, streaks, BMI and body measurements.
 // Loaded after the main script in index.html and uses its helpers.
-const EXTRAS_VERSION='2.2.1'; // index.html compares this, so a mix of old and new files is noticed
+const EXTRAS_VERSION='2.4.0'; // index.html compares this, so a mix of old and new files is noticed
 
 // <logic>
 const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
@@ -269,6 +269,38 @@ $('restoreFile').onchange=async event=>{
   event.target.value='';
 };
 
+/* ---- round + button with its fan of actions, and the weigh-in window ---- */
+function openWeigh(){
+  setFab(false);
+  $('weighModal').hidden=false;document.body.classList.add('modalOpen');
+}
+function closeWeigh(){$('weighModal').hidden=true;document.body.classList.remove('modalOpen')}
+// Closing without saving also forgets a day picked from the calendar, so the next weigh-in is for today.
+function dismissWeigh(){
+  if($('weighModal').hidden)return;
+  if(editingFromCalendar){editingFromCalendar=false;$('date').value=today();dateTouched=false}
+  closeWeigh();
+}
+function setFab(open){
+  $('fabWrap').classList.toggle('open',open);$('fabScrim').hidden=!open;
+  $('fab').setAttribute('aria-expanded',String(open));$('fab').setAttribute('aria-label',open?'Close menu':'Add');
+}
+const FAB_ACTIONS={
+  weigh(){editingFromCalendar=false;$('date').value=today();dateTouched=false;openWeigh()},
+  measure(){showTab('settings');$('bodyHead').scrollIntoView({behavior:'smooth',block:'start'})},
+  scale(){showTab('data');$('scaleHead').scrollIntoView({behavior:'smooth',block:'start'})}};
+$('fab').onclick=()=>setFab(!$('fabWrap').classList.contains('open'));
+$('fabScrim').onclick=()=>setFab(false);
+$('fabWrap').addEventListener('click',event=>{
+  const item=event.target.closest('[data-act]');
+  if(!item)return;
+  setFab(false);FAB_ACTIONS[item.dataset.act]();
+});
+$('weighClose').onclick=dismissWeigh;
+$('weighModal').addEventListener('click',event=>{if(event.target===$('weighModal'))dismissWeigh()});
+$('form').addEventListener('submit',closeWeigh);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){dismissWeigh();setFab(false)}});
+
 /* ---- quick weigh-in ---- */
 function prefillWeight(){
   const latest=sorted().pop(),box=$('weight');
@@ -360,8 +392,7 @@ function fillForm(date){
   if(x){$('weight').value=fmt(x.kg);weightTouched=true}
   $('note').value=x?.note||'';
   $('fat').value=fatOn(date)??'';
-  $('form').scrollIntoView({behavior:'smooth',block:'center'});
-  $('weight').focus({preventScroll:true});
+  openWeigh();
   say((x?'Editing ':'Adding a weight for ')+showDate(date)+'. Press Save entry when done.');
   editingFromCalendar=true;
 }
@@ -549,6 +580,12 @@ $('wipeGo').onclick=()=>{
   $('wipeMsg').textContent='All tracked data was deleted.';
 };
 
-function renderExtras(){renderBackup();prefillWeight();showFatHint();showFatGoal();renderMonths();renderScale();renderBody()}
+// Flame in the top right corner: days in a row with a weigh-in.
+function renderStreak(){
+  const days=streaks(state.entries.map(x=>x.date),today()).days;
+  $('streakText').textContent=days+(days===1?' day':' days');
+  $('streakPill').classList.toggle('zero',days===0);
+}
+function renderExtras(){renderStreak();renderBackup();prefillWeight();showFatHint();showFatGoal();renderMonths();renderScale();renderBody()}
 $('mDate').value=today();
 render();
