@@ -1,7 +1,7 @@
 // Extra features: backup reminder, quick weigh-in, calendar editing, forecast,
 // monthly summary, streaks, BMI and body measurements.
 // Loaded after the main script in index.html and uses its helpers.
-const EXTRAS_VERSION='2026-12-19d'; // index.html compares this, so a mix of old and new files is noticed
+const EXTRAS_VERSION='2026-12-19e'; // index.html compares this, so a mix of old and new files is noticed
 
 // <logic>
 const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
@@ -173,24 +173,34 @@ function confirmButton(label,action){
   return b;
 }
 
+/* ---- goal strip under the title: forecast and body fat goals, one line each ---- */
+function addGoalRow(label,value,sub,cls){
+  const strip=$('goalStrip'),row=element('div');
+  row.className='goalrow';
+  row.innerHTML='<div class="t"><div class="l"></div><div class="s"></div></div><div class="v"></div>';
+  row.querySelector('.l').textContent=label;
+  row.querySelector('.s').textContent=sub||'';
+  row.querySelector('.v').textContent=value;
+  if(cls)row.querySelector('.v').classList.add(cls);
+  strip.appendChild(row);strip.hidden=false;
+}
+
 /* ---- body fat goal ---- */
 function addFatGoalCards(add,entries,body,estimate){
   const goal=extra.fatGoal,percent=v=>v.toFixed(2)+' %';
-  if(goal!=null){
-    if(!body)add('To body fat goal','—','Add one body fat reading');
-    else{
-      const from=extra.fatGoalFrom??extra.measurements.find(m=>m.fat!=null).fat,g=goalStatus(body.fat,goal,from);
-      add('To body fat goal',percent(Math.abs(shownChange(body.fat,goal))),g.text+' · goal '+percent(goal),g.reached?'good':'');
-    }
-  }
-  if(!estimate)return;
   const basis=' · if lean mass stays the same';
-  if(estimate.type==='weight'){
+  if(estimate?.type==='weight'){
     const now=entries[entries.length-1].kg;
     add('Estimated weight goal',toUnit(estimate.kg).toFixed(2)+' '+state.unit,
       Math.abs(diff(now,estimate.kg)).toFixed(2)+' '+state.unit+' from now, for '+percent(goal)+basis);
-  }else if(estimate.type==='fat')add('Estimated body fat at goal',percent(estimate.fat),'At '+toUnit(state.goal).toFixed(2)+' '+state.unit+basis);
-  else add('Estimated body fat at goal','—','Your weight goal is below your lean mass of '+toUnit(estimate.lean).toFixed(2)+' '+state.unit);
+  }else if(estimate?.type==='fat')add('Estimated body fat at goal',percent(estimate.fat),'At '+toUnit(state.goal).toFixed(2)+' '+state.unit+basis);
+  else if(estimate)add('Estimated body fat at goal','—','Your weight goal is below your lean mass of '+toUnit(estimate.lean).toFixed(2)+' '+state.unit);
+  if(goal==null)return;
+  if(!body)add('To body fat goal','—','Add one body fat reading');
+  else{
+    const from=extra.fatGoalFrom??extra.measurements.find(m=>m.fat!=null).fat,g=goalStatus(body.fat,goal,from);
+    add('To body fat goal',percent(Math.abs(shownChange(body.fat,goal))),g.text+' · goal '+percent(goal),g.reached?'good':'');
+  }
 }
 $('fatGoal').onchange=event=>{
   const v=parseFloat(event.target.value),goal=validFat(v)?v:null;
@@ -207,19 +217,19 @@ function addExtraCards(add,entries){
   const estimate=body?goalEstimate(state.goal,extra.fatGoal,bodyKg,body.fat):null;
   // Without a weight goal the forecast aims at the one estimated from the body fat goal.
   const target=state.goal??(estimate?.type==='weight'?estimate.kg:null);
-  if(target==null)add('Goal forecast','—','Set a goal to see a forecast');
+  if(target==null)addGoalRow('Goal forecast','—','Set a goal to see a forecast');
   else{
     const f=forecast(entries,target,state.goal==null?bodyKg:goalFrom(),now);
     const pace=f.perWeek==null?'':signed(toUnit(f.perWeek))+' '+state.unit+' per week';
     const text={few:['—','Needs weigh-ins in 3 of the last 8 weeks'],reached:['Reached','Your weekly average is at your goal'],
       away:['—','Not moving toward your goal right now ('+pace+')'],far:['2+ years','At '+pace]}[f.status]
       ||[monthName(f.date.slice(0,7)),'Around '+showDate(f.date)+' at '+pace];
-    add('Goal forecast',...text);
+    addGoalRow('Goal forecast',...text);
   }
   if(!body)add('Body fat','—','Add it when you weigh in');
   else{const d=body.previous===null?null:shownChange(body.fat,body.previous);
     add('Body fat',body.fat.toFixed(2)+' %',showDate(body.date)+(d===null?'':' · '+signed(d)+' % since the reading before'))}
-  addFatGoalCards(add,entries,body,estimate);
+  addFatGoalCards(addGoalRow,entries,body,estimate);
   const bmi=bodyMassIndex(entries[entries.length-1].kg,extra.height);
   if(bmi===null)add('BMI','—','Enter your height under Body');
   else add('BMI',bmi.toFixed(2),(bmi<18.5?'Underweight':bmi<25?'Normal range':bmi<30?'Overweight':'Obese')+' · rough guide, ignores muscle');

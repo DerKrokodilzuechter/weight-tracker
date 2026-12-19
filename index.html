@@ -34,6 +34,14 @@
   .stat{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .stat.dragging{position:relative;z-index:5;cursor:grabbing;border-color:var(--accent);border-width:2px;box-shadow:0 12px 28px #0006;opacity:.95}
   .good{color:var(--good)}.bad{color:var(--bad)}
+  /* goal forecast and body fat goals: one card, one line per goal */
+  .goalstrip{padding:4px 16px;margin-bottom:14px}
+  .goalrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .goalrow:last-child{border-bottom:none}
+  .goalrow .t{min-width:0}
+  .goalrow .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .goalrow .s{color:var(--muted);font-size:12px;margin-top:2px}
+  .goalrow .v{font-size:20px;font-weight:700;white-space:nowrap;text-align:right}
   form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
   label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
   input,select,button{font:inherit;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
@@ -170,6 +178,7 @@
   </div>
 
   <div class="tab" data-tab="home">
+  <section class="card goalstrip" id="goalStrip" aria-label="Goals" hidden></section>
   <section class="card" id="calendar" aria-label="Calendar" style="margin-bottom:14px">
     <div class="calhead">
       <button class="ghost" id="calPrev" aria-label="Previous">‹</button>
@@ -343,7 +352,7 @@
 </nav>
 
 <script>
-const APP_VERSION='2026-12-19d';
+const APP_VERSION='2026-12-19e';
 function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
 // Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
 window.addEventListener('load',()=>{
@@ -601,6 +610,7 @@ $('calBody').onclick=e=>{
 
 function renderStats(){
   const e=sorted(),u=state.unit,box=$('stats');box.innerHTML='';
+  $('goalStrip').innerHTML='';$('goalStrip').hidden=true;
   const add=(l,v,s,cls)=>{const d=document.createElement('div');d.className='card stat';
     d.innerHTML='<div class="l"></div><div class="v"></div><div class="s"></div>';
     d.children[0].textContent=l;d.children[1].textContent=v;d.children[2].textContent=s||'';
@@ -885,7 +895,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js?v=2026-12-19d"></script>
-<script src="extras.js?v=2026-12-19d"></script>
+<script src="scale.js?v=2026-12-19e"></script>
+<script src="extras.js?v=2026-12-19e"></script>
 </body>
 </html>
