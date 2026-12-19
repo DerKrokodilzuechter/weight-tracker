@@ -120,6 +120,16 @@ function moveCard(list,from,to){
   const rest=list.filter(k=>k!==from),at=list.indexOf(to);
   return [...rest.slice(0,at),from,...rest.slice(at)];
 }
+// What the pen button lets the user change: order, cards switched off, number of columns (0 = automatic).
+const COLUMN_CHOICES=[0,1,2,3];
+function restoreLayout(raw){
+  let v=null;
+  try{v=JSON.parse(raw)}catch(e){/* damaged settings: use the normal layout */}
+  if(Array.isArray(v))return {order:restoreOrder(raw),hidden:[],columns:0};
+  const names=list=>Array.isArray(list)?[...new Set(list.filter(k=>typeof k==='string'))]:[];
+  return {order:names(v?.order),hidden:names(v?.hidden),columns:COLUMN_CHOICES.includes(v?.columns)?v.columns:0};
+}
+const toggleHidden=(hidden,key)=>hidden.includes(key)?hidden.filter(k=>k!==key):[...hidden,key];
 function restoreOrder(raw){
   let v=null;
   try{v=JSON.parse(raw)}catch(e){/* damaged settings: use the normal order */}
@@ -386,21 +396,75 @@ $('bodyForm').onsubmit=event=>{
 
 /* ---- press and hold a stat card to move it ---- */
 const ORDER_KEY='weighttracker.cards.v1',HOLD_MS=450,HOLD_SLACK=10;
-let cardOrder=restoreOrder((()=>{try{return localStorage.getItem(ORDER_KEY)}catch(e){return null}})()),drag=null;
+let cardLayout=restoreLayout((()=>{try{return localStorage.getItem(ORDER_KEY)}catch(e){return null}})()),drag=null,editing=false;
 const cardKeys=()=>[...$('stats').children].map(c=>c.dataset.key);
 function placeCards(keys){
   const cards=new Map([...$('stats').children].map(c=>[c.dataset.key,c]));
   $('stats').append(...keys.map(k=>cards.get(k)));
 }
+function applyColumns(){
+  $('stats').style.gridTemplateColumns=cardLayout.columns?'repeat('+cardLayout.columns+',minmax(0,1fr))':'';
+}
 // Called by the main script every time it has rebuilt the cards.
 function arrangeCards(){
-  for(const card of $('stats').children)card.dataset.key=cardKey(card.querySelector('.l').textContent);
-  placeCards(orderCards(cardKeys(),cardOrder));
+  for(const card of $('stats').children){
+    card.dataset.key=cardKey(card.querySelector('.l').textContent);
+    card.hidden=cardLayout.hidden.includes(card.dataset.key);
+  }
+  placeCards(orderCards(cardKeys(),cardLayout.order));
+  $('stats').classList.toggle('editing',editing);
+  if(editing){addRemoveBadges();renderSheet()}
+}
+function saveLayout(){
+  try{localStorage.setItem(ORDER_KEY,JSON.stringify(cardLayout))}catch(e){say('Could not remember the card layout (storage unavailable).')}
 }
 function saveOrder(){
-  cardOrder=keepHidden(cardKeys(),cardOrder);
-  try{localStorage.setItem(ORDER_KEY,JSON.stringify(cardOrder))}catch(e){say('Could not remember the card order (storage unavailable).')}
+  cardLayout={...cardLayout,order:keepHidden(cardKeys(),cardLayout.order)};saveLayout();
 }
+function changeLayout(changes){
+  cardLayout={...cardLayout,...changes};saveLayout();applyColumns();renderStats();
+}
+// A small minus on every card while editing, to switch it off.
+function addRemoveBadges(){
+  for(const card of $('stats').children){
+    if(card.hidden)continue;
+    const badge=element('button','−','rm');badge.type='button';badge.setAttribute('aria-label','Remove this card');
+    badge.onclick=()=>changeLayout({hidden:toggleHidden(cardLayout.hidden,card.dataset.key)});
+    card.prepend(badge);
+  }
+}
+// The panel at the bottom: columns, and every card with a switch to show or hide it.
+function renderSheet(){
+  const sheet=$('gridSheet'),top=sheet.scrollTop;
+  const done=element('button','Done','primary');done.type='button';done.onclick=()=>setEditing(false);
+  const head=element('div',null,'sheethead');head.append(element('strong','Edit cards'),done);
+  const columns=element('div',null,'seg');
+  for(const n of COLUMN_CHOICES){
+    const b=element('button',n?String(n):'Auto',n===cardLayout.columns?'on':'');b.type='button';
+    b.onclick=()=>changeLayout({columns:n});columns.append(b);
+  }
+  const cards=element('div');
+  for(const card of $('stats').children){
+    const key=card.dataset.key,row=element('label',null,'switchrow'),box=element('input');
+    box.type='checkbox';box.checked=!cardLayout.hidden.includes(key);
+    box.onchange=()=>changeLayout({hidden:toggleHidden(cardLayout.hidden,key)});
+    row.append(element('span',card.querySelector('.l').textContent),box);cards.append(row);
+  }
+  const reset=element('button','Reset to normal','ghost');reset.type='button';
+  reset.onclick=()=>changeLayout({order:[],hidden:[],columns:0});
+  sheet.replaceChildren(head,element('div','Columns','sheetlabel'),columns,element('div','Cards (hold a card to move it)','sheetlabel'),cards,reset);
+  sheet.scrollTop=top;
+}
+function setEditing(on){
+  if(on===editing)return;
+  editing=on;
+  $('gridSheet').classList.toggle('open',on);
+  $('editGrid').classList.toggle('on',on);
+  $('editGrid').setAttribute('aria-pressed',String(on));
+  renderStats();
+}
+$('editGrid').onclick=()=>setEditing(!editing);
+applyColumns();
 // Keeps the held card under the finger, wherever its place in the grid is.
 function followFinger(x,y){
   const area=$('stats').getBoundingClientRect(),card=drag.card;
@@ -419,7 +483,7 @@ function dropCard(){
 }
 $('stats').addEventListener('pointerdown',event=>{
   const card=event.target.closest('.stat');
-  if(!card||drag||event.button>0)return;
+  if(!card||drag||event.button>0||event.target.closest('.rm'))return;
   drag={card,id:event.pointerId,x:event.clientX,y:event.clientY,active:false,timer:setTimeout(pickUp,HOLD_MS)};
 });
 window.addEventListener('pointermove',event=>{

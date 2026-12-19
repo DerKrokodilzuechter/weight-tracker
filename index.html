@@ -93,6 +93,30 @@
   html{-webkit-text-size-adjust:100%}
   body{-webkit-tap-highlight-color:transparent}
   .wrap{padding-top:calc(20px + env(safe-area-inset-top,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .wrap{position:relative}
+  /* round pen button in the top right corner opens the card editor */
+  .penbtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:11;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:var(--text);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .penbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .penbtn.on{background:var(--accent);border-color:var(--accent-2);color:#fff}
+  .sheet{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:20;max-width:600px;margin:0 auto;max-height:42vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;box-shadow:0 -10px 40px #000a;transform:translateY(130%);visibility:hidden;transition:transform .25s ease,visibility .25s}
+  .sheet.open{transform:none;visibility:visible}
+  .sheethead{display:flex;justify-content:space-between;align-items:center}
+  .sheetlabel{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+  .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .seg button.on{background:var(--accent);border-color:var(--accent-2);color:#fff}
+  .switchrow{flex-direction:row;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);color:var(--text);font-size:14px}
+  .switchrow input{-webkit-appearance:none;appearance:none;width:46px;height:28px;min-height:0;padding:0;border-radius:14px;border:none;background:var(--line);position:relative;flex:none}
+  .switchrow input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+  .switchrow input:checked{background:var(--accent)}
+  .switchrow input:checked::after{transform:translateX(18px)}
+  .sheet>.ghost{width:100%;margin-top:12px}
+  .stat{position:relative}
+  .stat .rm{position:absolute;top:-8px;left:-8px;z-index:2;width:30px;height:30px;min-width:0;min-height:0;padding:0;border-radius:50%;background:var(--accent);color:#fff;border:2px solid var(--bg);font-size:18px;line-height:1}
+  #stats.editing .stat{border-style:dashed}
+  /* the date box must not push past the card on iPhone */
+  input[type=date]{min-width:0;max-width:100%;display:block;-webkit-appearance:none;appearance:none;text-align:left}
+  input[type=date]::-webkit-date-and-time-value{text-align:left}
+  #form>*,#bodyForm>*{min-width:0}
   /* three pages, switched with the bar at the bottom */
   .tab>:first-child{margin-top:0!important}
   .settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;max-width:460px}
@@ -128,6 +152,7 @@
 </head>
 <body>
 <div class="wrap">
+  <button type="button" class="penbtn" id="editGrid" aria-label="Edit cards" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg></button>
   <h1 style="margin:0">Weight <span>Tracker</span></h1>
   <div id="clock" style="color:var(--muted);font-size:13px;margin:2px 0 12px"></div>
   <div class="settings">
@@ -277,6 +302,8 @@
   </div>
   <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. Full backup saves everything to one file.</p>
 </div>
+
+<div class="sheet" id="gridSheet" aria-label="Edit cards"></div>
 
 <nav class="tabbar" id="tabbar" aria-label="Sections">
   <button type="button" data-tab="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
@@ -454,6 +481,7 @@ function loadView(){
   markRange();markTab();
 }
 function markTab(){
+  $('editGrid').hidden=activeTab!=='home';
   document.querySelectorAll('.tab').forEach(page=>{page.hidden=page.dataset.tab!==activeTab});
   document.querySelectorAll('#tabbar button').forEach(b=>{
     const on=b.dataset.tab===activeTab;
@@ -463,6 +491,7 @@ function markTab(){
 }
 function showTab(next){
   activeTab=next;markTab();saveView();
+  if(next!=='home')window.setEditing?.(false);
   // The chart and the small weekly chart cannot measure their width while their page is hidden.
   if(next==='home'){renderStats();renderChart()}
   window.scrollTo(0,0);
