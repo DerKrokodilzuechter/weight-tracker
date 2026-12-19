@@ -110,6 +110,7 @@
   .switchrow input:checked{background:var(--accent)}
   .switchrow input:checked::after{transform:translateX(18px)}
   .sheet>.ghost{width:100%;margin-top:12px}
+  button.danger{color:var(--bad);border-color:var(--bad)}
   .stat{position:relative}
   .stat .rm{position:absolute;top:-8px;left:-8px;z-index:2;width:30px;height:30px;min-width:0;min-height:0;padding:0;border-radius:50%;background:var(--accent);color:#fff;border:2px solid var(--bg);font-size:18px;line-height:1}
   #stats.editing .stat{border-style:dashed}
@@ -291,6 +292,22 @@
     </div>
     <p id="scaleMsg" role="status"></p>
     <div class="scroll" id="scaleData"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Delete data</h2>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Removes every weigh-in, body fat reading, measurement and scale reading from this device. Goals, height and settings stay. This cannot be undone, so make a full backup first.</p>
+    <button type="button" class="ghost danger" id="wipeStart">Delete all tracked data…</button>
+    <div id="wipeConfirm" hidden>
+      <label>Type DELETE to confirm
+        <input id="wipeWord" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-start">
+        <button type="button" class="ghost" id="wipeBackup">Full backup first</button>
+        <button type="button" class="ghost" id="wipeCancel">Cancel</button>
+        <button type="button" class="primary" id="wipeGo" disabled>Delete everything</button>
+      </div>
+    </div>
+    <div id="wipeMsg" role="status" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
   </div>
 
   </div>

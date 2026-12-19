@@ -120,6 +120,11 @@ function moveCard(list,from,to){
   const rest=list.filter(k=>k!==from),at=list.indexOf(to);
   return [...rest.slice(0,at),from,...rest.slice(at)];
 }
+// Everything that was tracked is removed; goals, height, unit and the backup date stay.
+// The goals forget their starting values, so the next weigh-in sets them again.
+const clearedData=(state,extra)=>({
+  state:{...state,entries:[],goalFrom:null},
+  extra:{...extra,measurements:[],scale:[],fatGoalFrom:null}});
 // What the pen button lets the user change: order, cards switched off, number of columns (0 = automatic).
 const COLUMN_CHOICES=[0,1,2,3];
 function restoreLayout(raw){
@@ -501,6 +506,25 @@ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,eve
 // While a card is held the page must not scroll, and no long-press menu may open.
 $('stats').addEventListener('touchmove',event=>{if(drag?.active)event.preventDefault()},{passive:false});
 $('stats').addEventListener('contextmenu',event=>event.preventDefault());
+
+/* ---- delete everything that was tracked ---- */
+const WIPE_WORD='DELETE';
+function showWipe(open){
+  $('wipeConfirm').hidden=!open;$('wipeStart').hidden=open;
+  $('wipeWord').value='';$('wipeGo').disabled=true;
+}
+$('wipeStart').onclick=()=>{$('wipeMsg').textContent='';showWipe(true)};
+$('wipeCancel').onclick=()=>showWipe(false);
+$('wipeBackup').onclick=backUp;
+$('wipeWord').oninput=event=>{$('wipeGo').disabled=event.target.value.trim().toUpperCase()!==WIPE_WORD};
+$('wipeGo').onclick=()=>{
+  if($('wipeWord').value.trim().toUpperCase()!==WIPE_WORD)return;
+  const cleared=clearedData(state,extra);
+  state=cleared.state;save();updateExtra(cleared.extra);
+  calPicked=null;chartPicked=null;
+  showWipe(false);render();
+  $('wipeMsg').textContent='All tracked data was deleted.';
+};
 
 function renderExtras(){renderBackup();prefillWeight();showFatHint();showFatGoal();renderMonths();renderScale();renderBody()}
 $('mDate').value=today();
