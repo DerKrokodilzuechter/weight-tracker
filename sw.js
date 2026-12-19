@@ -1,9 +1,9 @@
 // Offline support: use the newest files when online, the saved copy when not.
-const CACHE = 'weight-tracker-v4';
+const CACHE = 'weight-tracker-v5';
 const FILES = ['./', 'index.html', 'extras.js', 'scale.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(file => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -17,7 +17,8 @@ self.addEventListener('activate', event => {
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
+    // 'reload' skips the browser's own short-lived copy, so index.html and the scripts always match.
+    const response = await fetch(request, { cache: 'reload' });
     if (response.ok) await cache.put(request, response.clone());
     return response;
   } catch (error) {

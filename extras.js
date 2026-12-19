@@ -1,6 +1,7 @@
 // Extra features: backup reminder, quick weigh-in, calendar editing, forecast,
 // monthly summary, streaks, BMI and body measurements.
 // Loaded after the main script in index.html and uses its helpers.
+const EXTRAS_VERSION='2026-12-19c'; // index.html compares this, so a mix of old and new files is noticed
 
 // <logic>
 const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
@@ -239,9 +240,7 @@ function backUp(){
   updateExtra({lastBackup:today(),snoozeUntil:null});renderBackup();
   say('Backup file downloaded. Keep a copy somewhere safe.');
 }
-$('backupNow').onclick=backUp;
 $('fullBackup').onclick=backUp;
-$('backupLater').onclick=()=>{updateExtra({snoozeUntil:addDays(today(),SNOOZE_DAYS)});renderBackup()};
 $('restore').onclick=()=>$('restoreFile').click();
 $('restoreFile').onchange=async event=>{
   const f=event.target.files[0];if(!f)return;
@@ -515,7 +514,6 @@ function showWipe(open){
 }
 $('wipeStart').onclick=()=>{$('wipeMsg').textContent='';showWipe(true)};
 $('wipeCancel').onclick=()=>showWipe(false);
-$('wipeBackup').onclick=backUp;
 $('wipeWord').oninput=event=>{$('wipeGo').disabled=event.target.value.trim().toUpperCase()!==WIPE_WORD};
 $('wipeGo').onclick=()=>{
   if($('wipeWord').value.trim().toUpperCase()!==WIPE_WORD)return;

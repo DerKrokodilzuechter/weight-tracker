@@ -111,6 +111,8 @@
   .switchrow input:checked::after{transform:translateX(18px)}
   .sheet>.ghost{width:100%;margin-top:12px}
   button.danger{color:var(--bad);border-color:var(--bad)}
+  #wipeGo:disabled{background:var(--line);color:var(--muted);box-shadow:none;opacity:.7}
+  #wipeGo:not(:disabled){background:var(--bad);color:#fff}
   .stat{position:relative}
   .stat .rm{position:absolute;top:-8px;left:-8px;z-index:2;width:30px;height:30px;min-width:0;min-height:0;padding:0;border-radius:50%;background:var(--accent);color:#fff;border:2px solid var(--bg);font-size:18px;line-height:1}
   #stats.editing .stat{border-style:dashed}
@@ -156,15 +158,15 @@
   <button type="button" class="penbtn" id="editGrid" aria-label="Edit cards" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg></button>
   <h1 style="margin:0">Weight <span>Tracker</span></h1>
   <div id="clock" style="color:var(--muted);font-size:13px;margin:2px 0 12px"></div>
-  <div class="settings">
-    <label>Unit<select id="unit" title="Units"><option value="kg">kg</option><option value="lb">lb</option></select></label>
-    <label>Goal<input id="goal" type="number" step="0.01" placeholder="—"></label>
-    <label>Fat goal %<input id="fatGoal" type="number" step="0.01" min="1" max="80" placeholder="—"></label>
-  </div>
 
   <div class="card row" id="backupBar" hidden>
     <div><strong>Time for a backup</strong><div id="backupText" style="color:var(--muted);font-size:13px"></div></div>
-    <div class="row" style="gap:8px"><button class="ghost" id="backupLater">Later</button><button class="primary" id="backupNow">Back up now</button></div>
+    <div style="color:var(--muted);font-size:13px">Settings → Full backup</div>
+  </div>
+
+  <div class="card" id="noticeBar" role="alert" hidden style="margin-bottom:14px;border-color:var(--bad)">
+    <strong>Check the app files</strong>
+    <div id="noticeText" style="color:var(--muted);font-size:13px;margin-top:4px"></div>
   </div>
 
   <div class="tab" data-tab="home">
@@ -248,23 +250,6 @@
     <div id="hist"></div>
   </div>
 
-  <div class="card" style="margin-top:14px">
-    <div class="row" style="margin-bottom:8px">
-      <h2 style="margin:0">Body</h2>
-      <label style="flex-direction:row;align-items:center;gap:6px">Height (cm)
-        <input id="height" type="number" step="0.1" min="100" max="250" style="width:90px" placeholder="—"></label>
-    </div>
-    <form id="bodyForm" novalidate>
-      <label>Date<input id="mDate" type="date" required></label>
-      <label>Waist (cm)<input id="m_waist" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
-      <label>Chest (cm)<input id="m_chest" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
-      <label>Hips (cm)<input id="m_hips" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
-      <label>Body fat (%)<input id="m_fat" type="number" step="0.01" min="1" max="80" style="width:110px"></label>
-      <button class="primary" type="submit">Save measurements</button>
-    </form>
-    <div id="bodyMsg" style="color:var(--muted);font-size:13px;min-height:18px;margin:6px 0"></div>
-    <div class="scroll" id="measures"></div>
-  </div>
 
   </div>
 
@@ -294,22 +279,34 @@
     <div class="scroll" id="scaleData"></div>
   </div>
 
-  <div class="card" style="margin-top:14px">
-    <h2>Delete data</h2>
-    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Removes every weigh-in, body fat reading, measurement and scale reading from this device. Goals, height and settings stay. This cannot be undone, so make a full backup first.</p>
-    <button type="button" class="ghost danger" id="wipeStart">Delete all tracked data…</button>
-    <div id="wipeConfirm" hidden>
-      <label>Type DELETE to confirm
-        <input id="wipeWord" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-      <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-start">
-        <button type="button" class="ghost" id="wipeBackup">Full backup first</button>
-        <button type="button" class="ghost" id="wipeCancel">Cancel</button>
-        <button type="button" class="primary" id="wipeGo" disabled>Delete everything</button>
-      </div>
-    </div>
-    <div id="wipeMsg" role="status" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
   </div>
 
+  <div class="tab" data-tab="settings" hidden>
+  <div class="card" style="margin-top:14px">
+    <h2>Goals &amp; units</h2>
+  <div class="settings">
+    <label>Unit<select id="unit" title="Units"><option value="kg">kg</option><option value="lb">lb</option></select></label>
+    <label>Goal<input id="goal" type="number" step="0.01" placeholder="—"></label>
+    <label>Fat goal %<input id="fatGoal" type="number" step="0.01" min="1" max="80" placeholder="—"></label>
+  </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Body measurements</h2>
+      <label style="flex-direction:row;align-items:center;gap:6px">Height (cm)
+        <input id="height" type="number" step="0.1" min="100" max="250" style="width:90px" placeholder="—"></label>
+    </div>
+    <form id="bodyForm" novalidate>
+      <label>Date<input id="mDate" type="date" required></label>
+      <label>Waist (cm)<input id="m_waist" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
+      <label>Chest (cm)<input id="m_chest" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
+      <label>Hips (cm)<input id="m_hips" type="number" step="0.01" min="1" max="300" style="width:110px"></label>
+      <label>Body fat (%)<input id="m_fat" type="number" step="0.01" min="1" max="80" style="width:110px"></label>
+      <button class="primary" type="submit">Save measurements</button>
+    </form>
+    <div id="bodyMsg" style="color:var(--muted);font-size:13px;min-height:18px;margin:6px 0"></div>
+    <div class="scroll" id="measures"></div>
   </div>
 
   <div class="card row" style="margin-top:14px">
@@ -317,7 +314,23 @@
     <div class="row" style="gap:8px"><button class="ghost" id="restore">Restore backup</button><button class="primary" id="fullBackup">Full backup</button>
       <input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
   </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Delete data</h2>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Removes every weigh-in, body fat reading, measurement and scale reading from this device. Goals, height and settings stay. This cannot be undone, so make a full backup above first.</p>
+    <button type="button" class="ghost danger" id="wipeStart">Delete all tracked data…</button>
+    <div id="wipeConfirm" hidden>
+      <label>Type the word DELETE below, then “Delete everything” turns red and works
+        <input id="wipeWord" placeholder="DELETE" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-start">
+        <button type="button" class="ghost" id="wipeCancel">Cancel</button>
+        <button type="button" class="primary" id="wipeGo" disabled>Delete everything</button>
+      </div>
+    </div>
+    <div id="wipeMsg" role="status" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
+  </div>
   <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. Full backup saves everything to one file.</p>
+  </div>
 </div>
 
 <div class="sheet" id="gridSheet" aria-label="Edit cards"></div>
@@ -326,9 +339,20 @@
   <button type="button" data-tab="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
   <button type="button" data-tab="history"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>History</button>
   <button type="button" data-tab="data"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Data</button>
+  <button type="button" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
 
 <script>
+const APP_VERSION='2026-12-19c';
+function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
+// Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
+window.addEventListener('load',()=>{
+  const old=[];
+  if(typeof SCALE_VERSION==='undefined'||SCALE_VERSION!==APP_VERSION)old.push('scale.js');
+  if(typeof EXTRAS_VERSION==='undefined'||EXTRAS_VERSION!==APP_VERSION)old.push('extras.js');
+  if(old.length)showNotice('These files are older than index.html: '+old.join(', ')+'. Upload every file from the tablet-upload folder, then close the app and open it again while online.');
+});
+window.addEventListener('error',event=>showNotice('Something went wrong: '+event.message+(event.filename?' ('+event.filename.split('/').pop()+':'+event.lineno+')':'')));
 const KEY='weighttracker.v1';
 let state={unit:'kg',goal:null,entries:[]}; // entries store kg internally
 let range='all',showAllWeeks=false,activeTab='home';
@@ -393,7 +417,7 @@ function monthWeeks(date){
     weeks.push([0,1,2,3,4,5,6].map(i=>addDays(start,i)));
   return weeks;
 }
-const TABS=['home','history','data'];
+const TABS=['home','history','data','settings'];
 // How the screen was left: only accept values the app can actually show.
 // Average of the entry at i and up to six before it.
 function averageAt(ordered,i){
@@ -828,7 +852,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js"></script>
-<script src="extras.js"></script>
+<script src="scale.js?v=2026-12-19c"></script>
+<script src="extras.js?v=2026-12-19c"></script>
 </body>
 </html>
