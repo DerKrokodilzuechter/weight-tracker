@@ -104,6 +104,9 @@
   .wrap{position:relative}
   /* round pen button in the top right corner opens the card editor */
   .penbtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:11;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:var(--text);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  /* version of the loaded app, left of the pen button (the pen sits at the same place on every page) */
+  .verlabel{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(max(12px,env(safe-area-inset-right,0px)) + 56px);height:48px;display:flex;align-items:center;font-size:11px;color:var(--muted);white-space:nowrap}
+  .verlabel.old{color:var(--bad);font-weight:700}
   .penbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .penbtn.on{background:var(--accent);border-color:var(--accent-2);color:#fff}
   .sheet{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:20;max-width:600px;margin:0 auto;max-height:42vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;box-shadow:0 -10px 40px #000a;transform:translateY(130%);visibility:hidden;transition:transform .25s ease,visibility .25s}
@@ -164,6 +167,7 @@
 <body>
 <div class="wrap">
   <button type="button" class="penbtn" id="editGrid" aria-label="Edit cards" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg></button>
+  <span class="verlabel" id="appVersion"></span>
   <h1 style="margin:0">Weight <span>Tracker</span></h1>
   <div id="clock" style="color:var(--muted);font-size:13px;margin:2px 0 12px"></div>
 
@@ -352,13 +356,15 @@
 </nav>
 
 <script>
-const APP_VERSION='2026-12-19e';
+const APP_VERSION='2.2.1';
 function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
 // Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
 window.addEventListener('load',()=>{
   const old=[];
   if(typeof SCALE_VERSION==='undefined'||SCALE_VERSION!==APP_VERSION)old.push('scale.js');
   if(typeof EXTRAS_VERSION==='undefined'||EXTRAS_VERSION!==APP_VERSION)old.push('extras.js');
+  $('appVersion').textContent='v'+APP_VERSION+(old.length?' ⚠':'');
+  $('appVersion').classList.toggle('old',old.length>0);
   if(old.length)showNotice('These files are older than index.html: '+old.join(', ')+'. Upload every file from the tablet-upload folder, then close the app and open it again while online.');
 });
 window.addEventListener('error',event=>showNotice('Something went wrong: '+event.message+(event.filename?' ('+event.filename.split('/').pop()+':'+event.lineno+')':'')));
@@ -895,7 +901,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js?v=2026-12-19e"></script>
-<script src="extras.js?v=2026-12-19e"></script>
+<script src="scale.js?v=2.2.1"></script>
+<script src="extras.js?v=2.2.1"></script>
 </body>
 </html>
