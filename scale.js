@@ -1,6 +1,6 @@
 // Import of the Excel export from the body scale (Fit Profile) and the card showing its values.
 // Loaded before extras.js; the UI functions use helpers from index.html and extras.js.
-const SCALE_VERSION='2.5.5'; // index.html compares this, so a mix of old and new files is noticed
+const SCALE_VERSION='2.5.6'; // index.html compares this, so a mix of old and new files is noticed
 
 // <logic>
 // key, column heading in the export, label shown, unit, decimals
