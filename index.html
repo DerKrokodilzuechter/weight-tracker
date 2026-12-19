@@ -312,7 +312,7 @@
   <div class="card row" style="margin-top:14px">
     <div><h2 style="margin:0">Backup</h2><div id="backupInfo" style="color:var(--muted);font-size:13px"></div></div>
     <div class="row" style="gap:8px"><button class="ghost" id="restore">Restore backup</button><button class="primary" id="fullBackup">Full backup</button>
-      <input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+      <input type="file" id="restoreFile" accept=".csv,.json,text/csv,application/json" hidden></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -329,7 +329,7 @@
     </div>
     <div id="wipeMsg" role="status" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
   </div>
-  <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. Full backup saves everything to one file.</p>
+  <p style="color:var(--muted);font-size:12px;text-align:center">Data is stored only on this device. The backup is a CSV file with weigh-ins, body fat and measurements. Goals, height and scale data are not in it; the scale file can be uploaded again.</p>
   </div>
 </div>
 
@@ -343,7 +343,7 @@
 </nav>
 
 <script>
-const APP_VERSION='2026-12-19c';
+const APP_VERSION='2026-12-19d';
 function showNotice(text){$('noticeText').textContent=text;$('noticeBar').hidden=false}
 // Old and new files mixed together (for example only index.html uploaded) show up here instead of failing silently.
 window.addEventListener('load',()=>{
@@ -386,21 +386,47 @@ function weekAgoEntry(sortedEntries){
   const last=sortedEntries[sortedEntries.length-1].date,newest=addDays(last,-7),oldest=addDays(last,-14);
   return sortedEntries.filter(x=>x.date<=newest&&x.date>=oldest).pop()||null;
 }
-// fatByDate: body fat in percent for the days that have a reading.
-function toCsv(entries,fatByDate={}){
+// CSV columns after the weight: body fat in percent, then the tape measures in cm, with their upper limits.
+const CSV_MEASURES=[['fat','body_fat_pct',80],['waist','waist_cm',300],['chest','chest_cm',300],['hips','hips_cm',300]];
+// measurements: [{date,fat,waist,chest,hips}]. Days that only have measurements get a row without a weight.
+function toCsv(entries,measurements=[]){
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  const fat=date=>fatByDate[date]==null?'':fatByDate[date].toFixed(2);
-  return ['date,weight_kg,note,time,body_fat_pct',...entries.map(x=>x.date+','+x.kg.toFixed(2)+','+q(x.note||'')+','+(x.time||'')+','+fat(x.date))].join('\n');
+  const num=v=>v==null?'':Number(v).toFixed(2);
+  const weights=new Map(entries.map(x=>[x.date,x])),body=new Map(measurements.map(m=>[m.date,m]));
+  const dates=[...new Set([...weights.keys(),...body.keys()])].sort();
+  const rows=dates.map(date=>{
+    const x=weights.get(date),m=body.get(date)||{};
+    return [date,x?x.kg.toFixed(2):'',q(x?.note||''),x?.time||'',...CSV_MEASURES.map(([key])=>num(m[key]))].join(',');
+  });
+  return ['date,weight_kg,note,time,'+CSV_MEASURES.map(c=>c[1]).join(','),...rows].join('\n');
 }
+// Splits one CSV line; quoted fields may contain commas and doubled quotes.
+function splitCsv(line){
+  const fields=[];let current='',quoted=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(quoted){
+      if(c!=='"')current+=c;
+      else if(line[i+1]==='"'){current+='"';i++}
+      else quoted=false;
+    }else if(c==='"'&&current==='')quoted=true;
+    else if(c===','){fields.push(current);current=''}
+    else current+=c;
+  }
+  return [...fields,current];
+}
+// Older files have only two to five columns; the missing ones count as empty.
 function parseCsvRow(line){
-  const m=line.match(/^(\d{4}-\d{2}-\d{2}),(\d+(?:\.\d+)?|\.\d+)(?:,("(?:[^"]|"")*"|.*?))?(?:,(\d{2}:\d{2})?)?(?:,(\d+(?:\.\d+)?)?)?$/);
-  if(!m||!isRealDate(m[1]))return null;
-  const kg=parseFloat(m[2]);
-  if(!(kg>=1&&kg<=1000))return null;
-  let note=m[3]||'';
-  if(/^".*"$/.test(note))note=note.slice(1,-1).replace(/""/g,'"');
-  const fat=parseFloat(m[5]);
-  return {date:m[1],kg,note,time:m[4]||'',fat:fat>0&&fat<=80?fat:null};
+  const [date,weight='',note='',time='',...rest]=splitCsv(line);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!isRealDate(date))return null;
+  const kg=weight.trim()===''?null:Number(weight);
+  if(kg!==null&&!(kg>=1&&kg<=1000))return null;
+  const row={date,kg,note,time:/^\d{2}:\d{2}$/.test(time.trim())?time.trim():''};
+  for(const [i,[key,,max]] of CSV_MEASURES.entries()){
+    const v=rest[i]==null||rest[i].trim()===''?NaN:Number(rest[i]);
+    row[key]=v>0&&v<=max?v:null;
+  }
+  return kg===null&&CSV_MEASURES.every(([key])=>row[key]===null)?null:row;
 }
 // from = weight when the goal was set; it decides whether the goal is a loss or a gain.
 function goalStatus(cur,goal,from){
@@ -773,22 +799,29 @@ $('chartTitle').onclick=()=>showPeriod(null);
 
 $('exp').onclick=()=>{
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([toCsv(sorted(),window.fatByDate?.())],{type:'text/csv'}));
+  a.href=URL.createObjectURL(new Blob([toCsv(sorted(),window.measureRows?.())],{type:'text/csv'}));
   a.download='weight-'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();
 };
-$('imp').onclick=()=>$('file').click();
-$('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  const lines=(await f.text()).replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
-  const body=lines.slice(/^date/i.test(lines[0])?1:0);
+// Reads a CSV text (also the full backup) into the entries and measurements; returns how much it found.
+function importCsvText(text){
+  const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
+  const body=lines.slice(/^date/i.test(lines[0]||'')?1:0);
   const rows=body.map(parseCsvRow).filter(Boolean);
-  for(const {fat,...r} of rows){
+  const weighed=rows.filter(r=>r.kg!==null);
+  for(const {fat,waist,chest,hips,...r} of weighed){
     const ex=state.entries.find(x=>x.date===r.date);
     const entry={...r,id:ex?ex.id:Date.now()+Math.random(),time:r.time||ex?.time||''};
     state.entries=ex?state.entries.map(x=>x===ex?entry:x):[...state.entries,entry];
   }
-  const bad=body.length-rows.length,fatDays=window.importCsvFat?.(rows)||0;
-  save();render();say('Imported '+rows.length+' entries (CSV weights are in kg)'+(fatDays?' and body fat for '+fatDays+' days':'')+'.'+(bad?' Skipped '+bad+' invalid rows.':''));e.target.value='';
+  const bodyDays=window.importCsvMeasures?.(rows)||0;
+  save();render();
+  return {weights:weighed.length,bodyDays,bad:body.length-rows.length};
+}
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=importCsvText(await f.text());
+  say('Imported '+r.weights+' entries (CSV weights are in kg)'+(r.bodyDays?' and body data for '+r.bodyDays+' days':'')+'.'+(r.bad?' Skipped '+r.bad+' invalid rows.':''));e.target.value='';
 };
 
 const nowTime=()=>new Date().toTimeString().slice(0,5);
@@ -852,7 +885,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.storage?.persist?.(); // ask the browser not to evict saved entries
 }
 </script>
-<script src="scale.js?v=2026-12-19c"></script>
-<script src="extras.js?v=2026-12-19c"></script>
+<script src="scale.js?v=2026-12-19d"></script>
+<script src="extras.js?v=2026-12-19d"></script>
 </body>
 </html>

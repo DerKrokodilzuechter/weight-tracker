@@ -1,7 +1,7 @@
 // Extra features: backup reminder, quick weigh-in, calendar editing, forecast,
 // monthly summary, streaks, BMI and body measurements.
 // Loaded after the main script in index.html and uses its helpers.
-const EXTRAS_VERSION='2026-12-19c'; // index.html compares this, so a mix of old and new files is noticed
+const EXTRAS_VERSION='2026-12-19d'; // index.html compares this, so a mix of old and new files is noticed
 
 // <logic>
 const BACKUP_EVERY_DAYS=14,SNOOZE_DAYS=3,WEIGHT_STEP=0.05,FORECAST_WEEKS=8;
@@ -232,11 +232,11 @@ function renderBackup(){
   $('backupText').textContent=extra.lastBackup?'Your last backup was on '+showDate(extra.lastBackup)+'.':'You have not made a full backup yet.';
   $('backupInfo').textContent=extra.lastBackup?'Last backup: '+showDate(extra.lastBackup):'No backup yet.';
 }
+// The backup is a CSV file, the same one "Import CSV" reads.
 function backUp(){
-  const file=JSON.stringify({app:'weight-tracker',version:1,state,extra});
   const a=element('a');
-  a.href=URL.createObjectURL(new Blob([file],{type:'application/json'}));
-  a.download='weight-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();
+  a.href=URL.createObjectURL(new Blob([toCsv(sorted(),extra.measurements)],{type:'text/csv'}));
+  a.download='weight-backup-'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();
   updateExtra({lastBackup:today(),snoozeUntil:null});renderBackup();
   say('Backup file downloaded. Keep a copy somewhere safe.');
 }
@@ -245,9 +245,16 @@ $('restore').onclick=()=>$('restoreFile').click();
 $('restoreFile').onchange=async event=>{
   const f=event.target.files[0];if(!f)return;
   try{
-    const merged=mergeBackup(state,extra,await f.text());
-    if(!merged)$('backupInfo').textContent='That is not a Weight Tracker backup file.';
-    else{state=merged.state;save();updateExtra(merged.extra);render();$('backupInfo').textContent='Restored '+merged.count+' weigh-ins from the backup.'}
+    const text=await f.text();
+    if(text.trimStart().startsWith('{')){ // a backup file from before the CSV change
+      const merged=mergeBackup(state,extra,text);
+      if(!merged)$('backupInfo').textContent='That is not a Weight Tracker backup file.';
+      else{state=merged.state;save();updateExtra(merged.extra);render();$('backupInfo').textContent='Restored '+merged.count+' weigh-ins from the backup.'}
+    }else{
+      const r=importCsvText(text);
+      $('backupInfo').textContent=r.weights+r.bodyDays===0?'That is not a Weight Tracker backup file.'
+        :'Restored '+r.weights+' weigh-ins and body data for '+r.bodyDays+' days from the backup.';
+    }
   }catch(err){$('backupInfo').textContent='Could not read that file: '+err.message}
   event.target.value='';
 };
@@ -316,11 +323,19 @@ $('form').addEventListener('submit',()=>{
 });
 // Body fat by day for the CSV export.
 function fatByDate(){return Object.fromEntries(extra.measurements.filter(m=>m.fat!=null).map(m=>[m.date,m.fat]))}
-// Body fat from a CSV file; days that already have a reading keep it.
-function importCsvFat(rows){
-  const result=addFat(extra.measurements,Object.fromEntries(rows.filter(r=>r.fat!=null).map(r=>[r.date,r.fat])));
-  if(result.added)updateExtra({measurements:result.list});
-  return result.added;
+// The measurements the CSV export writes next to the weights.
+function measureRows(){return extra.measurements}
+// Body fat and tape measures from a CSV file; a value that is already saved for a day is kept.
+function importCsvMeasures(rows){
+  const byDate=new Map(extra.measurements.map(m=>[m.date,m]));let days=0;
+  for(const row of rows){
+    const old=byDate.get(row.date)||{};
+    const fill=Object.fromEntries(CSV_MEASURES.filter(([key])=>row[key]!=null&&old[key]==null).map(([key])=>[key,row[key]]));
+    if(!Object.keys(fill).length)continue;
+    byDate.set(row.date,{date:row.date,waist:null,chest:null,hips:null,fat:null,...old,...fill});days++;
+  }
+  if(days)updateExtra({measurements:[...byDate.values()].sort((a,b)=>a.date<b.date?-1:1)});
+  return days;
 }
 function importFat(readings){
   const result=addFat(extra.measurements,Object.fromEntries(Object.entries(readings).map(([date,r])=>[date,healthFat(r.value)])));
